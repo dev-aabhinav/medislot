@@ -168,11 +168,17 @@ export async function promoteWaitlist(db: DB, slotId: string): Promise<PromoteRe
 // The patient accepts their offer: confirm the offer's hold into an
 // appointment, in the same transaction that closes the offer.
 export async function acceptOffer(db: DB, entryId: string, patientId: string) {
-  const appointmentId = await db.transaction().execute(async (trx) => {
+  const { appointmentId, slotId } = await db.transaction().execute(async (trx) => {
     // Lock MY entry. Another patient's entry id isn't found (404), so an
     // offer can only ever be accepted by the patient it was made to.
-    const { rows } = await sql<{ status: string; holdId: string | null; live: boolean }>`
-      SELECT status, offered_hold_id AS "holdId", offer_expires_at > now() AS live
+    const { rows } = await sql<{
+      status: string;
+      holdId: string | null;
+      slotId: string | null;
+      live: boolean;
+    }>`
+      SELECT status, offered_hold_id AS "holdId", offered_slot_id AS "slotId",
+             offer_expires_at > now() AS live
       FROM waitlist_entries
       WHERE id = ${entryId} AND patient_id = ${patientId}
       FOR UPDATE
@@ -184,13 +190,19 @@ export async function acceptOffer(db: DB, entryId: string, patientId: string) {
     }
     if (!entry.live) throw new HttpError(410, 'OFFER_EXPIRED', 'This offer has expired');
     // Marks the entry 'accepted' too (see confirmHoldInTransaction).
-    return confirmHoldInTransaction(trx, entry.holdId, patientId);
+    const appointmentId = await confirmHoldInTransaction(trx, entry.holdId, patientId);
+    return { appointmentId, slotId: entry.slotId };
   });
   const appt = await sql<{ startsAt: Date }>`
     SELECT s.starts_at AS "startsAt" FROM appointments a JOIN slots s ON s.id = a.slot_id
     WHERE a.id = ${appointmentId}
   `.execute(db);
-  return { appointmentId, startsAt: appt.rows[0]!.startsAt, entry: await entryDto(db, entryId) };
+  return {
+    appointmentId,
+    slotId,
+    startsAt: appt.rows[0]!.startsAt,
+    entry: await entryDto(db, entryId),
+  };
 }
 
 // Ends one offer (expired, or the patient left the waitlist) and frees its

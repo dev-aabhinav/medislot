@@ -1,10 +1,12 @@
 import { createServer } from 'node:http';
 import { createApp } from './app.ts';
 import { loadEnv } from './config/env.ts';
+import { createAvailabilityCache, createNoCache } from './cache/availability-cache.ts';
 import { createDatabase } from './db/database.ts';
 import { createJobProducer, createQueues } from './jobs/producer.ts';
 import { createDbPool, createDependencyChecks, createRedis } from './lib/dependencies.ts';
 import { createSessionStore } from './lib/sessions.ts';
+import { createRateLimiter, DEFAULT_RATE_LIMITS } from './middleware/rate-limit.ts';
 
 // Entry point: read config, open connections, start listening, and shut down
 // cleanly when the platform asks us to stop.
@@ -26,6 +28,12 @@ const app = createApp({
   bookingStrategy: env.bookingStrategy,
   jobs,
   queues,
+  cache: env.availabilityCache
+    ? createAvailabilityCache(redis, { ttlSeconds: env.availabilityCacheTtl })
+    : createNoCache(),
+  rateLimiter: createRateLimiter(redis),
+  rateLimits: DEFAULT_RATE_LIMITS,
+  trustProxyHops: env.trustProxyHops,
 });
 // We create the HTTP server ourselves (instead of app.listen) so we hold a
 // handle to it for graceful shutdown.

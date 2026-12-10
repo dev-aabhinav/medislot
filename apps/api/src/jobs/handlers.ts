@@ -1,5 +1,6 @@
 import { sql } from 'kysely';
 import { freeSlotIfUnused } from '../booking/strategies/common.ts';
+import type { AvailabilityCache } from '../cache/availability-cache.ts';
 import type { DB } from '../db/database.ts';
 import { formatLocal } from '../notifications/notifier.ts';
 import type { Notifier } from '../notifications/notifier.ts';
@@ -24,6 +25,8 @@ export type JobDeps = {
   producer: JobProducer;
   notifier: Notifier;
   slotHorizonDays: number;
+  // Jobs change slots too, so they wipe the availability cache like the API does.
+  cache: AvailabilityCache;
 };
 
 // ---- Holds ----------------------------------------------------------------
@@ -51,6 +54,7 @@ export async function expireHold(deps: JobDeps, holdId: string) {
   // Queue follow-up work only AFTER the transaction committed, so the next
   // job never sees the old state.
   if (result.status === 'released' && result.freedSlotId) {
+    await deps.cache.invalidateSlots(deps.db, [result.freedSlotId]);
     await deps.producer.slotFreed(result.freedSlotId);
   }
   return result;
@@ -70,7 +74,10 @@ export async function sweepExpired(deps: JobDeps) {
   for (const { id } of offers.rows) {
     const { freedSlotId } = await expireOffer(deps.db, id);
     offersExpired++;
-    if (freedSlotId) await deps.producer.slotFreed(freedSlotId);
+    if (freedSlotId) {
+      await deps.cache.invalidateSlots(deps.db, [freedSlotId]);
+      await deps.producer.slotFreed(freedSlotId);
+    }
   }
 
   const freedSlots = await deps.db.transaction().execute(async (trx) => {
@@ -85,6 +92,7 @@ export async function sweepExpired(deps: JobDeps) {
     }
     return { holds: released.rows.length, freed };
   });
+  await deps.cache.invalidateSlots(deps.db, freedSlots.freed);
   for (const slotId of freedSlots.freed) await deps.producer.slotFreed(slotId);
 
   return { offersExpired, holdsReleased: freedSlots.holds, slotsFreed: freedSlots.freed.length };
@@ -153,6 +161,8 @@ export async function scheduleUpcomingReminders(deps: JobDeps) {
 export async function promote(deps: JobDeps, slotId: string) {
   const result = await promoteWaitlist(deps.db, slotId);
   if (result.offered) {
+    // The slot is now held for the waitlisted patient: no longer free.
+    await deps.cache.invalidateSlots(deps.db, [slotId]);
     await deps.producer.offerCreated({ entryId: result.entryId, expiresAt: result.expiresAt });
   }
   return result;
@@ -161,7 +171,10 @@ export async function promote(deps: JobDeps, slotId: string) {
 export async function expireOfferJob(deps: JobDeps, entryId: string) {
   const { freedSlotId } = await expireOffer(deps.db, entryId);
   // The slot goes to the next person in line.
-  if (freedSlotId) await deps.producer.slotFreed(freedSlotId);
+  if (freedSlotId) {
+    await deps.cache.invalidateSlots(deps.db, [freedSlotId]);
+    await deps.producer.slotFreed(freedSlotId);
+  }
   return { freedSlotId };
 }
 
@@ -193,6 +206,8 @@ export async function generateDailySlots(deps: JobDeps) {
     from: isoDate(-1),
     to: isoDate(deps.slotHorizonDays + 1),
   });
+  // New slots for (possibly) every doctor: bump the global cache version.
+  if (inserted > 0) await deps.cache.invalidateAll();
   return { inserted };
 }
 

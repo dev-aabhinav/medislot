@@ -2,7 +2,10 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
 import type { DB } from '../src/db/database.ts';
+import { createNoCache } from '../src/cache/availability-cache.ts';
 import { createRecordingProducer } from '../src/jobs/producer.ts';
+import { NO_RATE_LIMITS } from '../src/middleware/rate-limit.ts';
+import type { RateLimiter } from '../src/middleware/rate-limit.ts';
 import type { DependencyChecks } from '../src/lib/dependencies.ts';
 import type { SessionStore } from '../src/lib/sessions.ts';
 
@@ -23,6 +26,9 @@ function appWith(checks: Partial<DependencyChecks>) {
     bookingStrategy: 'optimistic',
     jobs: createRecordingProducer(),
     queues: null,
+    cache: createNoCache(),
+    rateLimiter: {} as RateLimiter,
+    rateLimits: NO_RATE_LIMITS,
   });
 }
 

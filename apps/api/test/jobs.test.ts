@@ -11,6 +11,7 @@ import {
   sweepExpired,
 } from '../src/jobs/handlers.ts';
 import type { JobDeps } from '../src/jobs/handlers.ts';
+import { createNoCache } from '../src/cache/availability-cache.ts';
 import { createMemoryEmailSender } from '../src/notifications/email.ts';
 import { createNotifier } from '../src/notifications/notifier.ts';
 import { createMockSmsSender } from '../src/notifications/sms.ts';
@@ -38,6 +39,7 @@ beforeEach(async () => {
     producer: ctx.jobs,
     notifier: createNotifier({ db: ctx.db, email, sms }),
     slotHorizonDays: 3,
+    cache: createNoCache(),
   };
 });
 

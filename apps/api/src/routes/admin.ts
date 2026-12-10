@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import type { AvailabilityCache } from '../cache/availability-cache.ts';
 import type { DB } from '../db/database.ts';
 import type { Queues } from '../jobs/producer.ts';
 import { QUEUES } from '../jobs/queues.ts';
@@ -12,6 +13,7 @@ import { requireRole } from '../middleware/auth.ts';
 //   GET  /api/admin/clinic                          the clinic this admin manages
 //   GET  /api/admin/failed-jobs                     jobs that used up all retries
 //   POST /api/admin/failed-jobs/:queue/:id/retry    try one again
+//   GET  /api/admin/cache-stats                     availability cache hits/misses (this server)
 // Doctor and booking management for admins arrives with the dashboards (M6).
 //
 // Failed jobs are system-wide, not per clinic: in this demo every admin is
@@ -22,7 +24,11 @@ const retryParams = z.object({
   id: z.string().min(1).max(200),
 });
 
-export function adminRouter(deps: { db: DB; queues: Queues | null }): Router {
+export function adminRouter(deps: {
+  db: DB;
+  queues: Queues | null;
+  cache: AvailabilityCache;
+}): Router {
   const router = Router();
   router.use(requireRole('clinic_admin'));
 
@@ -43,6 +49,11 @@ export function adminRouter(deps: { db: DB; queues: Queues | null }): Router {
       .executeTakeFirst();
     if (!clinic) throw new HttpError(404, 'NOT_FOUND', 'No clinic linked to this account');
     res.json({ clinic: { ...clinic, doctorCount: Number(clinic.doctorCount) } });
+  });
+
+  // Counters since this API process started (each server counts its own).
+  router.get('/cache-stats', (_req, res) => {
+    res.json({ availability: deps.cache.stats() });
   });
 
   // The "dead letter" list: a job lands here after its last retry fails (or

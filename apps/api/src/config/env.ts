@@ -18,6 +18,13 @@ const envSchema = z.object({
   SLOT_HORIZON_DAYS: z.coerce.number().int().min(1).max(90).default(14),
   // Which double-booking strategy the booking API uses (see docs/CONCURRENCY.md).
   BOOKING_STRATEGY: strategySchema.default('optimistic'),
+  // Proxies in front of the API (hosting load balancer). 0 locally.
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
+  // Kill switch: 'off' sends every availability read to Postgres (also the
+  // "before" side of the cache benchmark).
+  AVAILABILITY_CACHE: z.enum(['on', 'off']).default('on'),
+  // Seconds an availability answer may be served from Redis.
+  AVAILABILITY_CACHE_TTL: z.coerce.number().int().min(1).max(3600).default(30),
 });
 
 export type Env = {
@@ -28,6 +35,9 @@ export type Env = {
   defaultTimezone: string;
   slotHorizonDays: number;
   bookingStrategy: StrategyName;
+  trustProxyHops: number;
+  availabilityCache: boolean;
+  availabilityCacheTtl: number;
 };
 
 // `source` defaults to the real process.env, but tests pass a plain object so
@@ -51,5 +61,8 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     defaultTimezone: e.DEFAULT_TIMEZONE,
     slotHorizonDays: e.SLOT_HORIZON_DAYS,
     bookingStrategy: e.BOOKING_STRATEGY,
+    trustProxyHops: e.TRUST_PROXY_HOPS,
+    availabilityCache: e.AVAILABILITY_CACHE === 'on',
+    availabilityCacheTtl: e.AVAILABILITY_CACHE_TTL,
   };
 }

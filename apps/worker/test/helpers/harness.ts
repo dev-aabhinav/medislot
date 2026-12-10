@@ -2,6 +2,7 @@ import { QueueEvents } from 'bullmq';
 import type { Job } from 'bullmq';
 import { Redis } from 'ioredis';
 import {
+  createNoCache,
   createDatabase,
   createDbPool,
   createJobProducer,
@@ -35,7 +36,13 @@ export function createHarness() {
       const started = createWorkers({
         connection,
         prefix,
-        processors: createProcessors({ db, producer, notifier, slotHorizonDays: 3 }),
+        processors: createProcessors({
+          db,
+          producer,
+          notifier,
+          slotHorizonDays: 3,
+          cache: createNoCache(),
+        }),
         tuning,
         log: () => {},
       });

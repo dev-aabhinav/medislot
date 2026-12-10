@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { createExceptionSchema, putWeeklyScheduleSchema } from '@medislot/shared';
 import type { WeeklyBlock } from '@medislot/shared';
 import { z } from 'zod';
+import type { AvailabilityCache } from '../cache/availability-cache.ts';
 import type { DB } from '../db/database.ts';
 import { HttpError } from '../lib/errors.ts';
 import { parseInput } from '../lib/validate.ts';
@@ -12,7 +13,7 @@ import { rebuildFutureSlots } from '../services/slots.ts';
 // All routes act on the LOGGED-IN doctor; no doctor id is ever taken from
 // the URL, so one doctor can't edit another's schedule.
 
-export type DoctorRouteDeps = { db: DB; slotHorizonDays: number };
+export type DoctorRouteDeps = { db: DB; slotHorizonDays: number; cache: AvailabilityCache };
 
 // Postgres returns time as '09:00:00'; the API speaks 'HH:MM'.
 const hhmm = (t: string) => t.slice(0, 5);
@@ -96,6 +97,8 @@ export function doctorRouter(deps: DoctorRouteDeps): Router {
       }
       return rebuildFutureSlots(trx, doctorId, deps.slotHorizonDays);
     });
+    // The doctor's slots changed: wipe their part of the whiteboard.
+    await deps.cache.invalidateDoctors([doctorId]);
 
     res.json({ blocks: input.blocks, slots: result });
   });
@@ -134,6 +137,7 @@ export function doctorRouter(deps: DoctorRouteDeps): Router {
       const slots = await rebuildFutureSlots(trx, doctorId, deps.slotHorizonDays);
       return { exception, slots };
     });
+    await deps.cache.invalidateDoctors([doctorId]);
 
     res.status(201).json(result);
   });
@@ -156,6 +160,7 @@ export function doctorRouter(deps: DoctorRouteDeps): Router {
       // Slots that were skipped because of the leave are generated again.
       return rebuildFutureSlots(trx, doctorId, deps.slotHorizonDays);
     });
+    await deps.cache.invalidateDoctors([doctorId]);
 
     res.json({ slots });
   });

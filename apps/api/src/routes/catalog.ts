@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { sql } from 'kysely';
 import { availabilityQuerySchema, doctorSearchQuerySchema } from '@medislot/shared';
 import { z } from 'zod';
+import type { AvailabilityCache } from '../cache/availability-cache.ts';
 import type { DB } from '../db/database.ts';
 import { HttpError } from '../lib/errors.ts';
 import { parseInput } from '../lib/validate.ts';
@@ -13,7 +14,7 @@ import { bookableSlot, localDayEnd, localDayStart } from '../services/availabili
 // Every time is returned as a UTC ISO string plus the clinic's timezone.
 // The browser converts to the viewer's own timezone for display.
 
-export function catalogRouter(deps: { db: DB }): Router {
+export function catalogRouter(deps: { db: DB; cache: AvailabilityCache }): Router {
   const router = Router();
 
   router.get('/clinics', async (_req, res) => {
@@ -130,6 +131,16 @@ export function catalogRouter(deps: { db: DB }): Router {
     const { id } = parseInput(z.object({ id: z.uuid() }), req.params);
     const { date } = parseInput(availabilityQuerySchema, req.query);
 
+    // Cache-aside (M5): the whole answer for (doctor, date) is cached in Redis
+    // for up to 30s and wiped whenever that doctor's slots change. An unknown
+    // doctor is never cached (the 404 is thrown inside load()).
+    const { value, hit } = await deps.cache.getOrLoad(id, date, () => loadAvailability(id, date));
+    // Lets tests, benchmarks and curious developers see what happened.
+    res.setHeader('X-Cache', hit ? 'HIT' : 'MISS');
+    res.json({ doctorId: id, date, ...value });
+  });
+
+  async function loadAvailability(id: string, date: string) {
     const clinic = await deps.db
       .selectFrom('doctors')
       .innerJoin('clinics', 'clinics.id', 'doctors.clinic_id')
@@ -151,8 +162,8 @@ export function catalogRouter(deps: { db: DB }): Router {
       ORDER BY s.starts_at
     `.execute(deps.db);
 
-    res.json({ doctorId: id, date, timezone: clinic.timezone, slots: slots.rows });
-  });
+    return { timezone: clinic.timezone, slots: slots.rows };
+  }
 
   return router;
 }

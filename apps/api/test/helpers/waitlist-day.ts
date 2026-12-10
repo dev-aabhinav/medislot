@@ -15,7 +15,7 @@ export const tomorrowInKolkata = () =>
 
 export async function smallDoctorDay(db: DB, sessions: SessionStore, patientCount = 4) {
   const blocks = [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, start: '10:00', end: '10:30' }));
-  const { doctorId } = await createDoctor(db, { blocks, slotMinutes: 15 });
+  const { doctorId, userId: doctorUserId } = await createDoctor(db, { blocks, slotMinutes: 15 });
   await generateSlots(db, { from: isoDate(-1), to: isoDate(3), doctorId });
   const date = tomorrowInKolkata();
   const slots = await db
@@ -38,7 +38,8 @@ export async function smallDoctorDay(db: DB, sessions: SessionStore, patientCoun
     const token = await sessions.create({ userId: id });
     patients.push({ id, cookie: `medislot_session=${token}` });
   }
-  return { doctorId, date, slots, patients };
+  const doctorCookie = `medislot_session=${await sessions.create({ userId: doctorUserId })}`;
+  return { doctorId, doctorCookie, date, slots, patients };
 }
 
 export function api(app: Express) {

@@ -4,6 +4,8 @@ import { Redis } from 'ioredis';
 import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
+import { createNoCache } from '../src/cache/availability-cache.ts';
+import { createRateLimiter, NO_RATE_LIMITS } from '../src/middleware/rate-limit.ts';
 import { createDependencyChecks } from '../src/lib/dependencies.ts';
 import { createQueues, createRecordingProducer } from '../src/jobs/producer.ts';
 import { useTestContext } from './helpers/context.ts';
@@ -25,6 +27,9 @@ const app = createApp({
   bookingStrategy: 'optimistic',
   jobs: createRecordingProducer(),
   queues,
+  cache: createNoCache(),
+  rateLimiter: createRateLimiter(ctx.redis, { prefix: `test-rl-${randomUUID()}` }),
+  rateLimits: NO_RATE_LIMITS,
 });
 
 afterAll(async () => {

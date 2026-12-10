@@ -6,6 +6,8 @@ export { createDatabase } from '../db/database.ts';
 export type { DB } from '../db/database.ts';
 export { createDbPool } from '../lib/dependencies.ts';
 export { migrate, MIGRATIONS_DIR } from '../db/migrate.ts';
+export { createAvailabilityCache, createNoCache } from '../cache/availability-cache.ts';
+export type { AvailabilityCache } from '../cache/availability-cache.ts';
 export * from '../notifications/email.ts';
 export * from '../notifications/sms.ts';
 export { createNotifier } from '../notifications/notifier.ts';

@@ -1,5 +1,6 @@
 import { Redis } from 'ioredis';
 import {
+  createAvailabilityCache,
   createConsoleEmailSender,
   createDatabase,
   createDbPool,
@@ -36,7 +37,14 @@ const notifier = createNotifier({ db, email, sms: createMockSmsSender() });
 
 const workers = createWorkers({
   connection,
-  processors: createProcessors({ db, producer, notifier, slotHorizonDays: env.SLOT_HORIZON_DAYS }),
+  processors: createProcessors({
+    db,
+    producer,
+    notifier,
+    slotHorizonDays: env.SLOT_HORIZON_DAYS,
+    // Same Redis keys as the API's cache, so a job's invalidation wipes what the API serves.
+    cache: createAvailabilityCache(connection),
+  }),
 });
 await registerSchedules(queues, env.DEFAULT_TIMEZONE);
 console.log(

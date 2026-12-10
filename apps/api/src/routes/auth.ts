@@ -7,9 +7,17 @@ import { getDummyHash, hashPassword, verifyPassword } from '../lib/password.ts';
 import { SESSION_TTL_SECONDS } from '../lib/sessions.ts';
 import type { SessionStore } from '../lib/sessions.ts';
 import { parseInput } from '../lib/validate.ts';
+import { rateLimit } from '../middleware/rate-limit.ts';
+import type { RateLimiter, RateLimits } from '../middleware/rate-limit.ts';
 import { requireAuth, SESSION_COOKIE, toPublicUser } from '../middleware/auth.ts';
 
-export type AuthRouteDeps = { db: DB; sessions: SessionStore; secureCookies: boolean };
+export type AuthRouteDeps = {
+  db: DB;
+  sessions: SessionStore;
+  secureCookies: boolean;
+  rateLimiter: RateLimiter;
+  rateLimits: RateLimits;
+};
 
 // Postgres error code for "unique constraint violated".
 const UNIQUE_VIOLATION = '23505';
@@ -37,7 +45,30 @@ export function authRouter(deps: AuthRouteDeps): Router {
   // Public signup always creates a PATIENT. Doctor and admin accounts are
   // created by a clinic admin (M6) or the seed script. The schema doesn't even
   // read a `role` field, so "role": "clinic_admin" in the body is ignored.
-  router.post('/signup', async (req, res) => {
+  // M5 rate limits. Login is limited two ways: per IP address (one attacker
+  // trying many accounts) and per email (many machines guessing one
+  // account's password). req.ip is the client's address; behind a hosting
+  // proxy it needs `trust proxy` (TRUST_PROXY_HOPS) to be the real one.
+  const loginPerIp = rateLimit(
+    deps.rateLimiter,
+    'login-ip',
+    deps.rateLimits.loginPerIp,
+    (req) => req.ip ?? null,
+  );
+  const loginPerEmail = rateLimit(
+    deps.rateLimiter,
+    'login-email',
+    deps.rateLimits.loginPerEmail,
+    (req) => (typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : null),
+  );
+  const signupPerIp = rateLimit(
+    deps.rateLimiter,
+    'signup-ip',
+    deps.rateLimits.signupPerIp,
+    (req) => req.ip ?? null,
+  );
+
+  router.post('/signup', signupPerIp, async (req, res) => {
     const input = parseInput(signupRequestSchema, req.body);
     const passwordHash = await hashPassword(input.password);
     try {
@@ -63,7 +94,7 @@ export function authRouter(deps: AuthRouteDeps): Router {
     }
   });
 
-  router.post('/login', async (req, res) => {
+  router.post('/login', loginPerIp, loginPerEmail, async (req, res) => {
     const input = parseInput(loginRequestSchema, req.body);
     const user = await deps.db
       .selectFrom('users')

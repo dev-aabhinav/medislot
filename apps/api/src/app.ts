@@ -2,12 +2,14 @@ import cookieParser from 'cookie-parser';
 import express from 'express';
 import type { ErrorRequestHandler, Express } from 'express';
 import type { StrategyName } from '@medislot/shared';
+import type { AvailabilityCache } from './cache/availability-cache.ts';
 import type { DB } from './db/database.ts';
 import type { JobProducer, Queues } from './jobs/producer.ts';
 import type { DependencyChecks } from './lib/dependencies.ts';
 import { HttpError } from './lib/errors.ts';
 import type { SessionStore } from './lib/sessions.ts';
 import { loadUser } from './middleware/auth.ts';
+import type { RateLimiter, RateLimits } from './middleware/rate-limit.ts';
 import { authRouter } from './routes/auth.ts';
 import { bookingsRouter } from './routes/bookings.ts';
 import { healthRouter } from './routes/health.ts';
@@ -35,6 +37,13 @@ export type AppDependencies = {
   // The BullMQ queues themselves, for the admin failed-jobs view. null in
   // tests that don't need it.
   queues: Queues | null;
+  // M5: availability cache (or createNoCache()), and rate limiting.
+  cache: AvailabilityCache;
+  rateLimiter: RateLimiter;
+  rateLimits: RateLimits;
+  // How many proxies sit in front of the API (0 locally). Needed so req.ip
+  // is the real client and not the hosting platform's load balancer.
+  trustProxyHops?: number;
 };
 
 export function createApp(deps: AppDependencies): Express {
@@ -42,6 +51,9 @@ export function createApp(deps: AppDependencies): Express {
 
   // Hide the "X-Powered-By: Express" header: no need to tell attackers our stack.
   app.disable('x-powered-by');
+  // Trust exactly N hops of X-Forwarded-For, never "all": otherwise a client
+  // could send a fake X-Forwarded-For header and dodge per-IP rate limits.
+  if (deps.trustProxyHops) app.set('trust proxy', deps.trustProxyHops);
   // Parse JSON request bodies; refuse anything over 100kb (simple abuse guard).
   app.use(express.json({ limit: '100kb' }));
   // Reads the Cookie header into req.cookies.

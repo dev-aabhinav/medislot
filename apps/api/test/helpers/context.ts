@@ -2,7 +2,10 @@ import { sql } from 'kysely';
 import { afterAll, beforeEach } from 'vitest';
 import { createApp } from '../../src/app.ts';
 import { createDatabase } from '../../src/db/database.ts';
+import { randomUUID } from 'node:crypto';
+import { createNoCache } from '../../src/cache/availability-cache.ts';
 import { createRecordingProducer } from '../../src/jobs/producer.ts';
+import { createRateLimiter, NO_RATE_LIMITS } from '../../src/middleware/rate-limit.ts';
 import { createDbPool, createDependencyChecks, createRedis } from '../../src/lib/dependencies.ts';
 import { createSessionStore } from '../../src/lib/sessions.ts';
 import { redisUrl, testDatabaseUrl } from './urls.ts';
@@ -27,6 +30,12 @@ export function useTestContext() {
     bookingStrategy: 'optimistic',
     jobs,
     queues: null,
+    // Most tests change rows directly with SQL and then read them back, so
+    // caching is off here; cache.test.ts and rate-limit.test.ts build their
+    // own app with the real cache and real limits.
+    cache: createNoCache(),
+    rateLimiter: createRateLimiter(redis, { prefix: `test-rl-${randomUUID()}` }),
+    rateLimits: NO_RATE_LIMITS,
   });
 
   beforeEach(async () => {

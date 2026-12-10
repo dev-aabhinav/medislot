@@ -4,6 +4,7 @@
 // chance to tell Redis anything: like a power cut).
 import { Redis } from 'ioredis';
 import {
+  createNoCache,
   createDatabase,
   createDbPool,
   createJobProducer,
@@ -33,6 +34,7 @@ createWorkers({
     producer,
     notifier: createNotifier({ db, email, sms: createMockSmsSender(null) }),
     slotHorizonDays: 3,
+    cache: createNoCache(),
   }),
   tuning: { lockDuration: 1000, stalledInterval: 500 },
   log: () => {},
