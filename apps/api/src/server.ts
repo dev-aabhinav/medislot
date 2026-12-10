@@ -18,6 +18,7 @@ const app = createApp({
   db,
   sessions: createSessionStore(redis),
   secureCookies: env.nodeEnv === 'production',
+  slotHorizonDays: env.slotHorizonDays,
 });
 // We create the HTTP server ourselves (instead of app.listen) so we hold a
 // handle to it for graceful shutdown.

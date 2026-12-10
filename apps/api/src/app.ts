@@ -8,7 +8,9 @@ import type { SessionStore } from './lib/sessions.ts';
 import { loadUser } from './middleware/auth.ts';
 import { authRouter } from './routes/auth.ts';
 import { healthRouter } from './routes/health.ts';
-import { adminRouter, doctorRouter } from './routes/staff.ts';
+import { adminRouter } from './routes/admin.ts';
+import { catalogRouter } from './routes/catalog.ts';
+import { doctorRouter } from './routes/doctor.ts';
 
 // Builds the Express app but does NOT start listening. server.ts does that.
 // Keeping them apart lets tests call routes in memory (via Supertest) with
@@ -20,6 +22,8 @@ export type AppDependencies = {
   sessions: SessionStore;
   // true in production (HTTPS). Local http://localhost needs false.
   secureCookies: boolean;
+  // How many days ahead slots are generated when a doctor edits their schedule.
+  slotHorizonDays: number;
 };
 
 export function createApp(deps: AppDependencies): Express {
@@ -40,6 +44,7 @@ export function createApp(deps: AppDependencies): Express {
   app.use('/api/auth', authRouter(deps));
   app.use('/api/doctor', doctorRouter(deps));
   app.use('/api/admin', adminRouter(deps));
+  app.use('/api', catalogRouter(deps));
 
   // Runs only if no route above answered: always reply in JSON, never HTML.
   app.use((_req, res) => {

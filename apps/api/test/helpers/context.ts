@@ -19,6 +19,7 @@ export function useTestContext() {
     db,
     sessions,
     secureCookies: false,
+    slotHorizonDays: 14,
   });
 
   beforeEach(async () => {

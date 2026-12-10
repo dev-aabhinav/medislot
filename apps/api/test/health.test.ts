@@ -18,6 +18,7 @@ function appWith(checks: Partial<DependencyChecks>) {
     db: {} as DB,
     sessions: {} as SessionStore,
     secureCookies: false,
+    slotHorizonDays: 14,
   });
 }
 
