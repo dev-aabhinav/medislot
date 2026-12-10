@@ -1,0 +1,32 @@
+{
+  // Shared compiler rules. Each app/package extends this file and adds only
+  // what is different for it (e.g. the web app adds DOM types).
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+
+    // We never use tsc to produce JavaScript for the backend. Node 22 runs the
+    // .ts files directly by stripping the types, so tsc is only our checker.
+    "noEmit": true,
+
+    // Node's type stripping can only delete type annotations. It cannot
+    // translate TypeScript-only features that generate code (enums,
+    // namespaces, constructor parameter properties). This flag makes tsc
+    // reject those features so the code always runs under Node.
+    "erasableSyntaxOnly": true,
+    // Node needs the real file name, so imports are written as './app.ts'.
+    "allowImportingTsExtensions": true,
+    // 'import type' is removed, plain 'import' is kept, exactly as written.
+    "verbatimModuleSyntax": true,
+
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "types": ["node"]
+  }
+}
