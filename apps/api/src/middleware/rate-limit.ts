@@ -48,6 +48,7 @@ export type RateLimits = {
   loginPerEmail: RateLimitRule;
   signupPerIp: RateLimitRule;
   bookingPerUser: RateLimitRule;
+  labPerUser: RateLimitRule;
 };
 
 export const DEFAULT_RATE_LIMITS: RateLimits = {
@@ -57,9 +58,11 @@ export const DEFAULT_RATE_LIMITS: RateLimits = {
   loginPerEmail: { limit: 10, windowSeconds: 15 * 60 },
   signupPerIp: { limit: 10, windowSeconds: 60 * 60 },
   // Holds, confirms, cancels, reschedules, waitlist actions. A person needs a
-  // handful; a bot hoarding slots needs hundreds. (The Concurrency Lab in M6
-  // has its own endpoint, so it isn't blocked by this.)
+  // handful; a bot hoarding slots needs hundreds. (The Concurrency Lab has
+  // its own endpoint and budget, so it isn't blocked by this.)
   bookingPerUser: { limit: 30, windowSeconds: 60 },
+  // Concurrency Lab runs (each one is up to 500 x 4 claims).
+  labPerUser: { limit: 10, windowSeconds: 60 },
 };
 
 // For tests that aren't about rate limiting: limits nobody reaches.
@@ -68,6 +71,7 @@ export const NO_RATE_LIMITS: RateLimits = {
   loginPerEmail: { limit: 1e9, windowSeconds: 1 },
   signupPerIp: { limit: 1e9, windowSeconds: 1 },
   bookingPerUser: { limit: 1e9, windowSeconds: 1 },
+  labPerUser: { limit: 1e9, windowSeconds: 1 },
 };
 
 export type RateLimiter = {

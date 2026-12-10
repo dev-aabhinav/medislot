@@ -16,6 +16,7 @@ import { healthRouter } from './routes/health.ts';
 import { adminRouter } from './routes/admin.ts';
 import { catalogRouter } from './routes/catalog.ts';
 import { doctorRouter } from './routes/doctor.ts';
+import { labRouter } from './routes/lab.ts';
 import { waitlistRouter } from './routes/waitlist.ts';
 
 // Builds the Express app but does NOT start listening. server.ts does that.
@@ -44,6 +45,8 @@ export type AppDependencies = {
   // How many proxies sit in front of the API (0 locally). Needed so req.ip
   // is the real client and not the hosting platform's load balancer.
   trustProxyHops?: number;
+  // DB pool size, shown in Concurrency Lab results (requests queue for it).
+  labPoolSize?: number;
 };
 
 export function createApp(deps: AppDependencies): Express {
@@ -69,6 +72,7 @@ export function createApp(deps: AppDependencies): Express {
   app.use('/api/admin', adminRouter(deps));
   app.use('/api/bookings', bookingsRouter(deps));
   app.use('/api/waitlist', waitlistRouter(deps));
+  app.use('/api/lab', labRouter({ ...deps, labPoolSize: deps.labPoolSize ?? 10 }));
   app.use('/api', catalogRouter(deps));
 
   // Runs only if no route above answered: always reply in JSON, never HTML.
