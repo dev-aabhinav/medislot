@@ -34,4 +34,5 @@ COPY db/migrations db/migrations
 USER node
 
 EXPOSE 4000
-CMD ["node", "apps/api/src/server.ts"]
+# cluster.ts runs WEB_CONCURRENCY copies of server.ts (default 1).
+CMD ["node", "apps/api/src/cluster.ts"]
