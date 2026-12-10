@@ -19,7 +19,9 @@ if (!databaseUrl) {
 const db = createDatabase(new pg.Pool({ connectionString: databaseUrl, max: 1 }));
 try {
   const result = await seed(db);
-  console.log(`Seeded ${result.users} users (${result.doctors} doctors). Password: demo-password`);
+  console.log(
+    `Seeded ${result.users} users, ${result.doctors} doctors, ${result.slots} slots. Password: demo-password`,
+  );
 } finally {
   await db.destroy();
 }

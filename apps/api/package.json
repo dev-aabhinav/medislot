@@ -8,7 +8,8 @@
     "start": "node src/server.ts",
     "typecheck": "tsc --noEmit",
     "db:migrate": "node --env-file-if-exists=../../.env src/scripts/migrate.ts",
-    "db:seed": "node --env-file-if-exists=../../.env src/scripts/seed.ts"
+    "db:seed": "node --env-file-if-exists=../../.env src/scripts/seed.ts",
+    "slots:generate": "node --env-file-if-exists=../../.env src/scripts/generate-slots.ts"
   },
   "dependencies": {
     "@medislot/shared": "*",

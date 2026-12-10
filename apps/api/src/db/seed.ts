@@ -1,6 +1,7 @@
 import { sql } from 'kysely';
 import type { DB } from './database.ts';
 import { hashPassword } from '../lib/password.ts';
+import { generateSlots, isoDate } from '../services/slots.ts';
 
 // Fake demo data. Every name is invented; every email uses example.com, a
 // domain reserved for examples that can never receive real mail. No real
@@ -99,7 +100,10 @@ const slug = (name: string) =>
 
 // Clears every table and inserts the demo data, all inside ONE transaction:
 // if anything fails, the database is left exactly as it was.
-export async function seed(db: DB): Promise<{ users: number; doctors: number }> {
+export async function seed(
+  db: DB,
+  opts: { horizonDays?: number } = {},
+): Promise<{ users: number; doctors: number; slots: number }> {
   return db.transaction().execute(async (trx) => {
     // TRUNCATE empties tables instantly; CASCADE follows foreign keys.
     await sql`TRUNCATE users, clinics, idempotency_keys RESTART IDENTITY CASCADE`.execute(trx);
@@ -186,6 +190,16 @@ export async function seed(db: DB): Promise<{ users: number; doctors: number }> 
         .execute();
     }
 
-    return { users: CLINICS.length + DOCTORS.length + PATIENTS.length, doctors: DOCTORS.length };
+    // Bookable slots for the coming days, from the schedules above.
+    const slots = await generateSlots(trx, {
+      from: isoDate(-1),
+      to: isoDate((opts.horizonDays ?? 14) + 1),
+    });
+
+    return {
+      users: CLINICS.length + DOCTORS.length + PATIENTS.length,
+      doctors: DOCTORS.length,
+      slots,
+    };
   });
 }
