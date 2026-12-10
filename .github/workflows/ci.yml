@@ -1,0 +1,65 @@
+# Runs on every push to main and every pull request.
+# A red CI means: do not deploy. (Deployment jobs are added in M8.)
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# If you push twice quickly, cancel the older run instead of wasting minutes.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # Real Postgres and Redis next to the job, so integration tests run
+    # against the same software as production, not mocks.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: medislot
+          POSTGRES_PASSWORD: medislot
+          POSTGRES_DB: medislot
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U medislot -d medislot"
+          --health-interval 2s --health-timeout 3s --health-retries 15
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s --health-timeout 3s --health-retries 15
+
+    env:
+      DATABASE_URL: postgres://medislot:medislot@localhost:5432/medislot
+      REDIS_URL: redis://localhost:6379
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      # npm ci installs exactly what package-lock.json says: same versions as
+      # on my machine, and it fails if the lock file is out of date.
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  docker:
+    # Proves the production image still builds. Not pushed anywhere yet.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t medislot-backend .
