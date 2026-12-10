@@ -1,0 +1,49 @@
+# Render Blueprint (M8): the API and the background worker as ONE free web
+# service. Create it in the Render dashboard: New > Blueprint > this repo.
+# Secrets (sync: false) are typed into the dashboard once, never committed.
+# Full steps and the reasons for each value: docs/DEPLOYMENT.md
+services:
+  - type: web
+    name: medislot-api
+    runtime: docker
+    plan: free
+    # Same region as the Neon and Upstash databases (Singapore), so every
+    # query is a short hop.
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    # API + worker in one process (no free background workers on Render).
+    dockerCommand: node apps/worker/src/all-in-one.ts
+    # /live, not /ready: the platform should restart us only if the process
+    # is stuck, not because Redis blinked.
+    healthCheckPath: /api/health/live
+    # Deploys come from CI (deploy hook) after every check passes and the
+    # migrations have run, never straight from a push.
+    autoDeployTrigger: 'off'
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Neon DIRECT connection string (not the -pooler host), with sslmode=require.
+      - key: DATABASE_URL
+        sync: false
+      # Upstash: rediss://default:<password>@<host>:6379 (rediss = TLS).
+      - key: REDIS_URL
+        sync: false
+      # Browser -> Vercel (rewrite) -> Render's router -> us.
+      - key: TRUST_PROXY_HOPS
+        value: '2'
+      # 0.1 CPU on the free plan: one API process.
+      - key: WEB_CONCURRENCY
+        value: '1'
+      - key: DB_POOL_MAX
+        value: '5'
+      - key: WORKER_DB_POOL_MAX
+        value: '3'
+      # Fewer idle Redis commands (Upstash free = 500K/month); see docs/DEPLOYMENT.md.
+      - key: WORKER_DRAIN_DELAY
+        value: '300'
+      - key: WORKER_STALLED_INTERVAL
+        value: '300'
+      - key: SWEEP_EVERY
+        value: '300'
+      - key: DEFAULT_TIMEZONE
+        value: Asia/Kolkata

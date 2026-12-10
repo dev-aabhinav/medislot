@@ -19,3 +19,6 @@ coverage/
 # Playwright end-to-end test output (traces, screenshots of failures).
 test-results/
 playwright-report/
+
+# Vercel CLI project link and build output (created by `vercel pull/build`)
+.vercel/
