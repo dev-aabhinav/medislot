@@ -480,6 +480,29 @@ Errors before the stream starts are normal JSON: 400, 401, 404,
 `409 SLOT_NOT_FREE`, `409 LAB_BUSY` (a run on this slot is in progress), 429.
 An error after it started arrives as `{"type":"error","message":"…"}`.
 
+## Demo reset (public, only when `DEMO_RESET_BUTTON=on`)
+
+### `GET /api/demo`
+
+```json
+{ "resetEnabled": true }
+```
+
+The footer shows "Reset demo data" only when this is `true`.
+
+### `POST /api/demo/reset`
+
+No login needed (demo passwords are public). Wipes every user, booking, hold,
+waitlist entry and clinic, reloads the fake demo data in one transaction,
+empties the availability cache and clears the caller's session cookie.
+
+```json
+{ "reset": true, "users": 14, "doctors": 8, "slots": 2465 }
+```
+
+Errors: `404 NOT_FOUND` when the button is off (the default); `429
+RATE_LIMITED` when anyone reset in the last 10 minutes (one budget for the whole site).
+
 ## Rate limits
 
 | Route                                | Per          | Limit                |
@@ -488,6 +511,7 @@ An error after it started arrives as `{"type":"error","message":"…"}`.
 | `POST /api/auth/signup`              | IP           | 10 per hour          |
 | Booking and waitlist writes (shared) | patient      | 30 per minute        |
 | `POST /api/lab/runs`                 | user         | 10 per minute        |
+| `POST /api/demo/reset`               | whole site   | 1 per 10 min         |
 
 Over the limit:
 
