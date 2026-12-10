@@ -41,6 +41,7 @@ const OUTCOMES: { key: LabOutcome; label: string; color: string }[] = [
 type Live = {
   strategy: string;
   requests: number;
+  poolSize: number;
   settled: number;
   counts: Record<LabOutcome, number>;
 };
@@ -91,7 +92,13 @@ export function ConcurrencyLab() {
 
   function onEvent(e: LabEvent) {
     if (e.type === 'start')
-      setLive({ strategy: e.strategy, requests: e.requests, settled: 0, counts: emptyCounts() });
+      setLive({
+        strategy: e.strategy,
+        requests: e.requests,
+        poolSize: e.poolSize,
+        settled: 0,
+        counts: emptyCounts(),
+      });
     else if (e.type === 'progress')
       setLive((l) => (l ? { ...l, settled: e.settled, counts: e.counts } : l));
     else if (e.type === 'result') setResults((r) => [...r, e.result]);
@@ -302,6 +309,10 @@ function LiveProgress({ live }: { live: Live }) {
       </div>
       <OutcomeBar counts={live.counts} total={live.requests} />
       <Legend counts={live.counts} />
+      <p className="mt-2 text-xs text-slate-500">
+        All {live.requests} start at once; Postgres serves them through a pool of {live.poolSize}{' '}
+        connections, so the rest queue for a connection (that wait counts in their latency).
+      </p>
     </Card>
   );
 }
