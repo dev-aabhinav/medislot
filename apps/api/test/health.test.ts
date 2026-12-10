@@ -36,7 +36,7 @@ describe('GET /api/health/live', () => {
   it('returns 200 even when dependencies are down', async () => {
     const res = await request(appWith({ database: fail, redis: fail })).get('/api/health/live');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ status: 'ok' });
+    expect(res.body).toEqual({ status: 'ok', commit: expect.any(String) });
   });
 });
 

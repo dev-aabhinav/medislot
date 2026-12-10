@@ -22,11 +22,15 @@ async function probe(check: DependencyCheck): Promise<DependencyStatus> {
   }
 }
 
+// Which commit is running. Render sets RENDER_GIT_COMMIT; the deploy job in
+// CI polls /live until it sees the commit it just shipped (M8).
+const COMMIT = process.env.RENDER_GIT_COMMIT ?? process.env.GIT_COMMIT ?? 'dev';
+
 export function healthRouter(checks: DependencyChecks): Router {
   const router = Router();
 
   router.get('/live', (_req, res) => {
-    res.json({ status: 'ok' });
+    res.json({ status: 'ok', commit: COMMIT });
   });
 
   router.get('/ready', async (_req, res) => {

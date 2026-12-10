@@ -11,6 +11,7 @@ const envSchema = z
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     // Environment variables are always strings. z.coerce turns "4000" into 4000,
     // and the checks after it reject "abc", "-1" or "99999".
+    // Hosting platforms (Render) say which port to use in PORT; API_PORT wins if both are set.
     API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
     REDIS_URL: z.url({ protocol: /^rediss?$/ }),
@@ -59,7 +60,7 @@ export type Env = {
 // `source` defaults to the real process.env, but tests pass a plain object so
 // they never depend on (or change) the machine's real environment.
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
-  const result = envSchema.safeParse(source);
+  const result = envSchema.safeParse({ ...source, API_PORT: source.API_PORT ?? source.PORT });
   if (!result.success) {
     // Fail fast at startup with a readable list, instead of crashing later
     // on the first request that happens to need the missing value.

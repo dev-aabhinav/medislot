@@ -14,6 +14,11 @@ describe('loadEnv', () => {
     expect(env.defaultTimezone).toBe('Asia/Kolkata');
   });
 
+  it("uses the platform's PORT when API_PORT is not set (Render)", () => {
+    expect(loadEnv({ ...valid, PORT: '10000' }).apiPort).toBe(10000);
+    expect(loadEnv({ ...valid, PORT: '10000', API_PORT: '4000' }).apiPort).toBe(4000);
+  });
+
   it('turns the port string into a number', () => {
     expect(loadEnv({ ...valid, API_PORT: '8080' }).apiPort).toBe(8080);
   });
