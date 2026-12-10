@@ -1,4 +1,4 @@
--- 0006: what the background jobs (M4) need.
+-- 0006: what the background jobs need.
 
 -- Optional phone number for SMS reminders. Demo data uses obviously fake
 -- numbers; SMS goes to a mock provider unless a real one is approved.

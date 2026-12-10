@@ -1,11 +1,7 @@
-// Scenario 1: BOOKING STORM. N load-test patients try to hold the SAME slot
-// at the same instant, through the real HTTP API (sessions, validation,
-// idempotency middleware, chosen strategy). Exactly one may win.
+// N load-test patients hold the same slot at the same moment over HTTP.
+// Exactly one should win; the API's BOOKING_STRATEGY decides what's measured.
 //
-//   docker run --rm --network host -v "$PWD/bench/k6:/k6" grafana/k6:2.4.0 \
-//     run -e STORM=500 /k6/booking-storm.js
-//
-// The API's BOOKING_STRATEGY decides which locking strategy is measured.
+//   npm run k6 -- /k6/booking-storm.js -e STORM=500
 
 import http from 'k6/http';
 import { check, sleep } from 'k6';
@@ -23,7 +19,7 @@ export const options = {
   scenarios: {
     storm: { executor: 'per-vu-iterations', vus: STORM, iterations: 1, maxDuration: '120s' },
   },
-  // The test FAILS unless exactly one request won and none failed oddly.
+  // The test fails unless exactly one request won and none failed oddly.
   thresholds: {
     // Per-endpoint timings in the summary (a threshold makes k6 report the sub-metric).
     'http_req_duration{name:POST /holds}': ['max>=0'],

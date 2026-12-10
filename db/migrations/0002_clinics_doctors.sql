@@ -34,7 +34,7 @@ CREATE TABLE doctors (
   created_at             timestamptz NOT NULL DEFAULT now()
 );
 
--- Patients search by specialty within a clinic (M2). Foreign keys are NOT
+-- Patients search by specialty within a clinic. Foreign keys are not
 -- indexed automatically in Postgres, so we add the ones we query by.
 CREATE INDEX doctors_clinic_specialty_idx ON doctors (clinic_id, specialty);
 CREATE INDEX doctors_specialty_idx ON doctors (specialty);

@@ -1,4 +1,4 @@
-// CI deploy step 5 (M8): a few real requests through the PUBLIC URL, the same
+// CI deploy step 5: a few real requests through the public URL, the same
 // path a visitor's browser takes (Vercel -> rewrite -> Render -> Neon/Upstash).
 // Read-only except for one demo login: it books nothing.
 //

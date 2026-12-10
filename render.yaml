@@ -1,4 +1,4 @@
-# Render Blueprint (M8): the API and the background worker as ONE free web
+# Render Blueprint: the API and the background worker as ONE free web
 # service. Create it in the Render dashboard: New > Blueprint > this repo.
 # Secrets (sync: false) are typed into the dashboard once, never committed.
 # Full steps and the reasons for each value: docs/DEPLOYMENT.md

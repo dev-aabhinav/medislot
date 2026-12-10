@@ -1,10 +1,6 @@
-// Scenario 2: NORMAL BROWSING. Anonymous visitors search doctors, open a
-// profile and look at a day's calendar. The arrival rate ramps up in steps
-// so we can see where latency starts to climb.
+// Anonymous browsing (search, profile, calendar) at a stepped arrival rate.
 //
-//   docker run --rm --network host -v "$PWD/bench/k6:/k6" grafana/k6:2.4.0 run /k6/browsing.js
-//
-// Env: STAGES="100,200,400,800" (iterations per second per 30 s step).
+//   npm run k6 -- /k6/browsing.js -e STAGES=100,200,400,800 -e STEP=30s
 
 import http from 'k6/http';
 import { check } from 'k6';

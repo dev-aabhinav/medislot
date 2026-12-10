@@ -1,20 +1,15 @@
 -- 0004: slots, holds and appointments: the heart of double-booking prevention
---
--- Clinic analogy:
---   slot        = a chair in the doctor's room at a given time
---   hold        = a sticky note with your name, valid for 5 minutes
---   appointment = the entry in the register, written in pen
 
 CREATE TABLE slots (
   id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   doctor_id  uuid NOT NULL REFERENCES doctors (id) ON DELETE CASCADE,
   starts_at  timestamptz NOT NULL,
   ends_at    timestamptz NOT NULL,
-  -- available -> held -> booked, or blocked (doctor on leave). The M3
+  -- available -> held -> booked, or blocked (doctor on leave). The booking
   -- strategies change this column; the constraints below are the safety net.
   status     text NOT NULL DEFAULT 'available'
              CHECK (status IN ('available', 'held', 'booked', 'blocked')),
-  -- Incremented on every change. Optimistic locking (M3) updates only
+  -- Incremented on every change. Optimistic locking updates only
   -- "WHERE version = <the version I read>"; 0 rows updated = someone beat me.
   version    integer NOT NULL DEFAULT 0,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -27,14 +22,14 @@ CREATE TABLE slots (
   )
 );
 
--- "Next available slots for this doctor" (M2) reads by doctor and time.
+-- "Next available slots for this doctor" reads by doctor and time.
 CREATE INDEX slots_doctor_starts_idx ON slots (doctor_id, starts_at);
 
 CREATE TABLE slot_holds (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   slot_id     uuid NOT NULL REFERENCES slots (id) ON DELETE CASCADE,
   patient_id  uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-  -- The hold's expiry lives HERE, in Postgres. The background job (M4) only
+  -- The hold's expiry lives here, in Postgres. The background job only
   -- tidies up; if it is late, a hold past expires_at is still treated as gone.
   -- So correctness never depends on Redis.
   expires_at  timestamptz NOT NULL,
@@ -43,7 +38,7 @@ CREATE TABLE slot_holds (
   created_at  timestamptz NOT NULL DEFAULT now()
 );
 
--- At most ONE unreleased hold per slot. A partial unique index only applies
+-- At most one unreleased hold per slot. A partial unique index only applies
 -- to rows matching the WHERE, so released holds don't count.
 CREATE UNIQUE INDEX slot_holds_one_active_per_slot
   ON slot_holds (slot_id) WHERE released_at IS NULL;
@@ -56,7 +51,7 @@ CREATE TABLE appointments (
   doctor_id           uuid NOT NULL REFERENCES doctors (id) ON DELETE CASCADE,
   status              text NOT NULL DEFAULT 'booked'
                       CHECK (status IN ('booked', 'cancelled', 'completed', 'no_show')),
-  -- When this appointment replaced another one (atomic reschedule, M3).
+  -- When this appointment replaced another one (atomic reschedule).
   rescheduled_from_id uuid REFERENCES appointments (id),
   booked_at           timestamptz NOT NULL DEFAULT now(),
   cancelled_at        timestamptz,
@@ -64,7 +59,7 @@ CREATE TABLE appointments (
   CHECK ((status = 'cancelled') = (cancelled_at IS NOT NULL))
 );
 
--- THE LAST LINE OF DEFENCE against double booking: at most one 'booked'
+-- The last line of defence against double booking: at most one 'booked'
 -- appointment per slot, enforced by the database. Whatever the application
 -- does, a second INSERT for the same slot fails with a unique violation.
 -- Cancelled appointments don't count, so a slot can be rebooked.

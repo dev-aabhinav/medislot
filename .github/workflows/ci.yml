@@ -1,6 +1,6 @@
 # Runs on every push to main and every pull request.
 # A red CI means: do not deploy. The deploy job at the end runs only on main,
-# only after every other job passed (M8).
+# only after every other job passed.
 name: CI
 
 on:
@@ -110,12 +110,9 @@ jobs:
       - run: docker build -t medislot-backend .
 
   deploy:
-    # Continuous deployment (M8). Order matters:
-    #   1. migrations  2. API (Render)  3. wait until the new API is live
-    #   4. frontend (Vercel)  5. smoke test through the public URL.
-    # Migrations go first, so they must be backward compatible: the OLD API
-    # keeps running against the NEW schema for a minute (add columns, never
-    # rename or drop in the same release). See docs/DEPLOYMENT.md.
+    # Order: migrate, deploy API, wait for it, deploy frontend, smoke test.
+    # Migrations run first, so the old API must still work on the new schema
+    # (add, don't rename or drop, in one release).
     needs: [check, e2e, docker]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest

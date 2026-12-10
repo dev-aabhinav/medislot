@@ -1,9 +1,7 @@
-# One image for both backend processes. The platform picks which one runs:
-#   API:          node apps/api/src/cluster.ts       (the default CMD below)
-#   Worker:       node apps/worker/src/main.ts
-#   Both at once: node apps/worker/src/all-in-one.ts (free hosting, render.yaml)
-# Same code, same dependencies, two start commands: they can never be out of
-# sync, and there is only one image to build and scan.
+# One image for the backend. Pick the process with the command:
+#   node apps/api/src/cluster.ts        API (default)
+#   node apps/worker/src/main.ts        worker
+#   node apps/worker/src/all-in-one.ts  both (render.yaml)
 
 FROM node:22-alpine
 

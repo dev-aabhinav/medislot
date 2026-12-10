@@ -8,7 +8,7 @@ CREATE TABLE waitlist_entries (
   wanted_date      date NOT NULL,
   status           text NOT NULL DEFAULT 'waiting'
                    CHECK (status IN ('waiting', 'offered', 'accepted', 'expired', 'cancelled')),
-  -- Filled when a freed slot is offered to this patient (M4).
+  -- Filled when a freed slot is offered to this patient.
   offered_slot_id  uuid REFERENCES slots (id) ON DELETE SET NULL,
   offer_expires_at timestamptz,
   created_at       timestamptz NOT NULL DEFAULT now(),
@@ -31,11 +31,11 @@ CREATE INDEX waitlist_queue_idx ON waitlist_entries (doctor_id, wanted_date, cre
 
 -- Idempotency: the client sends a random Idempotency-Key header with a
 -- booking request. If the same key arrives again (retry after a timeout,
--- double click), we return the SAVED response instead of booking twice.
+-- double click), we return the saved response instead of booking twice.
 CREATE TABLE idempotency_keys (
   user_id         uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
   key             text NOT NULL CHECK (length(key) BETWEEN 8 AND 100),
-  -- Hash of method + path + body. Same key with a DIFFERENT request is an
+  -- Hash of method + path + body. Same key with a different request is an
   -- error, not a replay.
   request_hash    text NOT NULL,
   -- NULL while the first request is still running.

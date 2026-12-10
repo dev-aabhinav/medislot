@@ -1,10 +1,5 @@
-# Local development infrastructure: the database, Redis and a test mail inbox.
-# The API, worker and web app run on your machine with `npm run dev:*`
-# so code changes reload instantly. (Dockerfiles for them come in M8.)
-#
-#   docker compose up -d     start both in the background
-#   docker compose down      stop them (data is kept in the volume)
-#   docker compose down -v   stop and DELETE the data
+# Local Postgres, Redis and Mailpit. The apps run with `npm run dev:*`.
+#   docker compose up -d --wait / down / down -v (deletes the data)
 services:
   postgres:
     image: postgres:16-alpine

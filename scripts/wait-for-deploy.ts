@@ -1,9 +1,5 @@
-// CI deploy step 3 (M8): wait until the API at <url> reports <commit>.
-// Render builds the Docker image and swaps the old instance for the new one
-// only when the new one is healthy; /api/health/live returns the running
-// commit, so we know exactly when the new code is serving.
-//
-// Usage: node scripts/wait-for-deploy.ts https://…/api/health/live <git sha>
+// Deploy step: poll /api/health/live until it reports this commit.
+// Usage: node scripts/wait-for-deploy.ts <live-url> <sha>
 
 const [url, commit] = process.argv.slice(2);
 if (!url || !commit) {

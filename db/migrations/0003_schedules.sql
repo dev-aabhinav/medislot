@@ -6,9 +6,9 @@
 CREATE TYPE timerange AS RANGE (subtype = time);
 
 -- "Dr Rao works Mondays 09:00-13:00 and 17:00-20:00" = two rows.
--- Times are the CLINIC's local wall-clock time, not UTC, because "9 am every
+-- Times are the clinic's local wall-clock time, not UTC, because "9 am every
 -- Monday" must stay 9 am even across daylight-saving changes. Slot generation
--- (M2) converts them to UTC instants for each real date.
+-- converts them to UTC instants for each real date.
 CREATE TABLE weekly_schedules (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   doctor_id   uuid NOT NULL REFERENCES doctors (id) ON DELETE CASCADE,

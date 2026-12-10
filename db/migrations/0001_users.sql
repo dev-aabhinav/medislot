@@ -1,7 +1,4 @@
 -- 0001: extensions and users
---
--- Clinic analogy: the list of everyone allowed past the front desk, and what
--- badge (role) they wear.
 
 -- btree_gist lets an EXCLUDE constraint mix "equal" checks on normal columns
 -- (doctor_id =) with "overlap" checks on ranges (&&). Used for schedules and slots.
@@ -21,7 +18,7 @@ CREATE TABLE users (
   -- text + CHECK instead of a Postgres ENUM: adding a value later is a simple
   -- constraint change, while ENUM values can't be removed or reordered.
   role          text NOT NULL CHECK (role IN ('patient', 'doctor', 'clinic_admin')),
-  -- IANA zone name used to DISPLAY times to this user. Stored times stay UTC.
+  -- IANA zone name used to display times to this user. Stored times stay UTC.
   timezone      text NOT NULL DEFAULT 'Asia/Kolkata',
   created_at    timestamptz NOT NULL DEFAULT now()
 );

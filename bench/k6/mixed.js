@@ -1,13 +1,7 @@
-// Scenario 3: MIXED WORKLOAD. Anonymous browsing at a steady rate, while
-// logged-in load-test patients book: look at a calendar → hold a random free
-// slot → confirm (80%) or let it go (20%) → sometimes cancel later.
-// Every write goes through idempotency, the strategy, cache invalidation and
-// the job queue, exactly like a real booking.
+// Browsing at a steady rate while load-test patients book: calendar, hold a
+// random free slot, confirm (80%) or release (20%), sometimes cancel.
 //
-//   docker run --rm --network host -v "$PWD/bench/k6:/k6" grafana/k6:2.4.0 run /k6/mixed.js
-//
-// Env: BROWSE_RATE (page views/s), BOOK_RATE (booking attempts/s),
-//      DURATION, PATIENTS (load-test accounts to log in).
+//   npm run k6 -- /k6/mixed.js -e BROWSE_RATE=1200 -e BOOK_RATE=30 -e DURATION=60s -e PATIENTS=200
 
 import http from 'k6/http';
 import { check } from 'k6';

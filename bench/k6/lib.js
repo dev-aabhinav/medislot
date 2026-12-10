@@ -1,9 +1,5 @@
-// Shared helpers for the k6 load tests. k6 runs JavaScript in its own engine
-// (not Node): `http` comes from k6, and each virtual user (VU) runs the
-// default function in a loop.
-//
-// ALL traffic from these scripts is LOAD-TEST traffic against a local copy
-// of MediSlot filled with fake data. None of it is real patients.
+// Helpers shared by the k6 scripts (they run in k6's engine, not Node).
+// All traffic is load-test traffic against a local copy with fake data.
 
 import http from 'k6/http';
 
@@ -12,7 +8,7 @@ export const PASSWORD = 'load-test-password';
 export const loadUser = (i) => `loadtest.k6.${i}@example.com`;
 
 // Logs in `count` load-test patients (created by `npm run loadtest:users`)
-// and returns their session cookie values. Done in setup(), BEFORE the
+// and returns their session cookie values. Done in setup(), before the
 // measured part, so password hashing (scrypt, deliberately slow) isn't
 // mixed into the booking numbers. Batches of 20 run in parallel.
 export function loginMany(count) {
