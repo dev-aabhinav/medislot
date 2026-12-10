@@ -29,10 +29,14 @@ const percentile = (sorted: number[], p: number) =>
     : 0;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-// One lab run per slot at a time in this process: two overlapping runs on the
-// same slot would make each other's numbers meaningless. (With several API
-// servers this would need a lock in Redis or Postgres; one server in the demo.)
-const running = new Set<string>();
+// One lab run per slot at a time: two overlapping runs on the same slot
+// would make each other's numbers meaningless. M7 runs the API as several
+// processes (cluster mode), so an in-memory Set is not enough any more: we
+// take a Postgres ADVISORY LOCK keyed on the slot. It's visible to every API
+// process and server, and Postgres drops it by itself if our connection dies.
+// (Advisory = Postgres doesn't attach it to any row; only code that asks for
+// the same key is affected.)
+const labLockKey = (slotId: string) => sql`hashtextextended(${'lab:' + slotId}, 0)`;
 
 // Load-test patients, created once and reused. Their password hash 'x' is not
 // a valid scrypt hash, so nobody can ever log in as them.
@@ -69,10 +73,29 @@ export async function runLab(
   if (!isClaimable(slot)) {
     throw new HttpError(409, 'SLOT_NOT_FREE', 'Pick a free future slot: this one is taken or past');
   }
-  if (running.has(input.slotId)) {
-    throw new HttpError(409, 'LAB_BUSY', 'A lab run is already using this slot');
-  }
-  running.add(input.slotId);
+  // A session-level advisory lock belongs to one connection, so we reserve
+  // one connection for the whole run: lock and unlock must use the same one.
+  return db.connection().execute(async (conn) => {
+    const { rows } = await sql<{ locked: boolean }>`
+      SELECT pg_try_advisory_lock(${labLockKey(input.slotId)}) AS locked
+    `.execute(conn);
+    if (!rows[0]!.locked) {
+      throw new HttpError(409, 'LAB_BUSY', 'A lab run is already using this slot');
+    }
+    try {
+      return await runLocked(deps, input, emit);
+    } finally {
+      await sql`SELECT pg_advisory_unlock(${labLockKey(input.slotId)})`.execute(conn);
+    }
+  });
+}
+
+async function runLocked(
+  deps: { db: DB; cache: AvailabilityCache; poolSize: number },
+  input: { slotId: string; strategies: StrategyName[]; requests: number },
+  emit: (event: LabEvent) => void,
+): Promise<LabStrategyResult[]> {
+  const { db } = deps;
   try {
     const patients = await ensureLabPatients(db, input.requests);
     const results: LabStrategyResult[] = [];
@@ -85,7 +108,6 @@ export async function runLab(
   } finally {
     // Even if a run fails half-way, don't leave holds behind.
     await cleanUp(deps, input.slotId, await ensureLabPatients(db, input.requests)).catch(() => {});
-    running.delete(input.slotId);
   }
 }
 

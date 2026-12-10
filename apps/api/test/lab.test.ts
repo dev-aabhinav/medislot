@@ -93,4 +93,23 @@ describe('POST /api/lab/runs', () => {
       .send({ email: 'loadtest.lab.1@example.com', password: 'x' });
     expect(res.status).toBe(401);
   });
+
+  it('allows one run per slot across API processes (Postgres advisory lock)', async () => {
+    // Another API process holding the lock = another connection holding it.
+    const key = sql`hashtextextended(${'lab:' + day.slots[0]}, 0)`;
+    await ctx.db.connection().execute(async (other) => {
+      await sql`SELECT pg_advisory_lock(${key})`.execute(other);
+      try {
+        const { res } = await run({ slotId: day.slots[0], strategy: 'optimistic', requests: 5 });
+        expect(res.status).toBe(409);
+        expect(res.body.error.code).toBe('LAB_BUSY');
+      } finally {
+        await sql`SELECT pg_advisory_unlock(${key})`.execute(other);
+      }
+    });
+    // Released: the next run goes ahead.
+    expect(
+      (await run({ slotId: day.slots[0], strategy: 'optimistic', requests: 5 })).res.status,
+    ).toBe(200);
+  });
 });
