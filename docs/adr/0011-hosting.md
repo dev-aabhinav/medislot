@@ -1,6 +1,6 @@
 # ADR 0011: Vercel + Render + Neon + Upstash, all free tiers
 
-**Status:** Accepted (M0). Deployment work happens in M8; costs re-checked then.
+**Status:** Accepted; superseded in detail by ADR 0021.
 
 ## Context
 
@@ -23,11 +23,11 @@ worker), see `Dockerfile`.
 ## Open questions
 
 - Where the worker runs (inside the free API service vs. a paid ~$7/month
-  Render worker): decided in M4, owner approves any cost.
+  Render worker): see ADR 0021.
 - Free-tier limits (Render free services sleep when idle; Upstash has a
-  monthly command limit that BullMQ polling consumes): measured, not guessed, in M8.
+  monthly command limit that BullMQ polling consumes): measured, see ADR 0021.
 
-## Interview explanation
+## In short
 
 "Everything runs on free tiers: static frontend on Vercel, one Docker image on
 Render, managed Postgres on Neon and Redis on Upstash. I documented the

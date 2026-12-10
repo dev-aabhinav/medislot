@@ -1,6 +1,6 @@
 # ADR 0020: Run the API as several processes; cache doctor search for 5 seconds
 
-**Status:** Accepted (M7)
+**Status:** Accepted
 
 ## Context
 
@@ -51,7 +51,7 @@ affected by either change.
 - Memory grows ~N×. On hosting plans with less than one CPU, `WEB_CONCURRENCY=1`.
 - Cluster mode does not speed up a one-slot storm (row contention, not CPU).
 
-## Interview explanation
+## In short
 
 "Load testing showed one Node process pinned at one core while Postgres had
 headroom, and a bigger pool made it worse, so I ran the API as several

@@ -1,6 +1,6 @@
 # ADR 0010: One repo, npm workspaces
 
-**Status:** Accepted (M0)
+**Status:** Accepted
 
 ## Context
 
@@ -18,7 +18,7 @@ A single repository with **npm workspaces**: `apps/api`, `apps/worker`,
 - **pnpm / Turborepo / Nx**: faster on big repos; rejected as extra tools to
   explain for four small packages.
 
-## Interview explanation
+## In short
 
 "One repo with npm workspaces: a change to the booking schema updates the API,
 the worker and the UI in a single commit, and it needs nothing beyond npm."

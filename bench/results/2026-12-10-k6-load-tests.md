@@ -69,7 +69,7 @@ Every virtual user waits for the same start time, then sends one
 unexpected responses.** The database check afterwards found 0 slots with more
 than one live claim. The k6 threshold `holds_won count==1` would have failed the run otherwise.
 
-These latencies are higher than the M3 database-level benchmark (no HTTP,
+These latencies are higher than the database-level benchmark (no HTTP,
 sessions or idempotency there) and are dominated by 500 requests queuing for
 10 pooled connections. Two API processes do **not** make one-slot storms
 faster: every request still fights for the same row. Pessimistic is again the slowest.
@@ -151,4 +151,4 @@ test competed. Finding the real ceiling needs k6 on a separate machine.
 Calendar cache hit rates are low under constant writes with only 8 doctors
 (every write bumps that doctor's version); per-day invalidation would help
 and is noted as future work. Not measured yet: the same tests on the hosted
-deployment (M8).
+deployment.

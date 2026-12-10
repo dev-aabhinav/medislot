@@ -1,6 +1,6 @@
 # ADR 0006: Server-side sessions in an httpOnly cookie
 
-**Status:** Accepted (M0), built in M1.
+**Status:** Accepted.
 
 ## Context
 
@@ -11,7 +11,7 @@ login, logout, and the ability to revoke access immediately.
 
 Server-side sessions stored in Redis; the browser holds only a random session
 id in an `httpOnly`, `Secure`, `SameSite=Lax` cookie. Passwords hashed with a
-slow hash (argon2id or bcrypt, chosen in M1).
+slow hash (argon2id or bcrypt, see ADR 0012).
 
 ## Alternatives considered
 
@@ -26,7 +26,7 @@ slow hash (argon2id or bcrypt, chosen in M1).
 - Frontend and API must share an origin (Vite proxy locally, a rewrite on
   Vercel in production) so the cookie is first-party.
 
-## Interview explanation
+## In short
 
 "I chose sessions over JWT because I need instant revocation and the cookie is
 invisible to JavaScript. JWTs shine for stateless service-to-service auth, not

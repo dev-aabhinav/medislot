@@ -1,13 +1,13 @@
 # ADR 0014: Generate slots in SQL and let Postgres do timezone math
 
-**Status:** Accepted (M2)
+**Status:** Accepted
 
 ## Context
 
 Doctors define weekly rules in clinic-local time ("Mon 09:00–13:00, 15-minute
 slots"). Patients book concrete instants. Converting one into the other has to
 handle timezones, daylight saving, leave, per-doctor slot lengths, and must be
-safe to run repeatedly (a nightly job in M4).
+safe to run repeatedly (a nightly job).
 
 ## Decision
 
@@ -27,7 +27,7 @@ safe to run repeatedly (a nightly job in M4).
 ## Alternatives considered
 
 - **Compute slots on the fly, no rows**: no storage, but nothing to lock or
-  constrain. Double-booking protection needs a row per slot to lock (M3).
+  constrain. Double-booking protection needs a row per slot to lock.
 - **Generate in JavaScript with a date library** (Luxon, date-fns-tz): works,
   but adds a dependency and a second timezone database that could disagree
   with Postgres's. One statement in the database is also faster (no round trip per slot).
@@ -40,10 +40,10 @@ safe to run repeatedly (a nightly job in M4).
   days an ambiguous start time resolves to the later (standard-time) offset, so
   one repeated hour may not be offered. Tested; India has no DST.
 - Changing a schedule never cancels bookings automatically; doctors are told
-  the count and act (admin tools in M6).
+  the count and act (admin tools).
 - A held slot inside newly added leave stays until its hold ends (≤ 5 min).
 
-## Interview explanation
+## In short
 
 "Slots are real rows so they can be locked and constrained. I generate them
 with one SQL statement where Postgres converts clinic-local times to UTC using

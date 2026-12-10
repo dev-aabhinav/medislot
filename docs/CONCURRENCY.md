@@ -40,9 +40,6 @@ This layering was tested for real: the first pessimistic version had a bug
 
 ### 1. Pessimistic locking (`SELECT … FOR UPDATE`)
 
-_Clinic analogy: the receptionist covers the register line with her hand while
-writing; others wait, then see it's taken._
-
 ```sql
 BEGIN;
 SELECT id FROM slots WHERE id = $1 FOR UPDATE;   -- wait here for the lock
@@ -67,8 +64,6 @@ lock in one statement, read in the next (which takes a fresh snapshot).
 
 ### 2. Optimistic locking (version column)
 
-_Clinic analogy: "accept my form only if the page is still revision 7"._
-
 ```sql
 BEGIN;
 SELECT status, version, … FROM slots WHERE id = $1;            -- no lock
@@ -85,8 +80,6 @@ COMMIT;
 
 ### 3. Unique constraint decides
 
-_Clinic analogy: one box per slot in the register; the second writer finds it filled._
-
 ```sql
 BEGIN;
 UPDATE slot_holds SET released_at = now() WHERE slot_id=$1 AND expires_at <= now() AND released_at IS NULL;
@@ -101,9 +94,6 @@ COMMIT;
   "lost a race" (always `conflict`).
 
 ### 4. SERIALIZABLE with retries
-
-_Clinic analogy: everyone works on a photocopy; if the results couldn't have
-happened one-at-a-time, your copy is torn up and you start again._
 
 ```sql
 BEGIN ISOLATION LEVEL SERIALIZABLE;
@@ -132,7 +122,7 @@ median of 5 rounds.
 
 Every one of the 40 recorded storms: exactly one success, zero double bookings.
 
-### Over real HTTP with k6 (M7)
+### Over real HTTP with k6
 
 The same storm through the whole API (session lookup, validation, idempotency
 key, strategy), 100 or 500 k6 virtual users firing at the same instant.
@@ -168,4 +158,4 @@ still contends for the same row.
 
 **Default: optimistic** (`BOOKING_STRATEGY=optimistic`), see
 [ADR 0015](adr/0015-default-booking-strategy.md). The other three stay
-selectable for the Concurrency Lab (M6, `POST /api/lab/runs`, see ADR 0019) and future comparisons.
+selectable for the Concurrency Lab (`POST /api/lab/runs`, see ADR 0019) and future comparisons.

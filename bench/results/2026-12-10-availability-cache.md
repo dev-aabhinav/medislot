@@ -71,6 +71,6 @@ mixed     cache=on round 3: 3780.75 req/s, p50 7.49 ms, p95 16.14 ms, p99 22.33 
   path could be made cheaper (one Lua call, storing the serialised response);
   not needed at these numbers.
 - **Not a production number.** Everything shares 4 CPUs with no network
-  latency; on hosted Postgres/Redis (M8) both sides get slower and the gap
+  latency; on hosted Postgres/Redis both sides get slower and the gap
   between them will be different. Not measured yet: hosted numbers, a larger
-  key space, browsing mixed with booking storms (M7, k6).
+  key space, browsing mixed with booking storms (see the k6 runs).

@@ -1,6 +1,6 @@
 # ADR 0007: Zod schemas shared by API and web
 
-**Status:** Accepted (M0)
+**Status:** Accepted
 
 ## Context
 
@@ -17,7 +17,7 @@ derives the TypeScript type from the schema so they never drift.
 - **Joi**: rejected: no TypeScript types from schemas.
 - **Hand-written checks**: rejected: verbose and easy to forget.
 
-## Interview explanation
+## In short
 
 "One Zod schema gives me both the runtime validator and the TypeScript type,
 and the frontend imports the same schema, so a renamed field breaks the build

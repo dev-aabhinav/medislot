@@ -1,6 +1,6 @@
 # ADR 0012: scrypt for password hashing
 
-**Status:** Accepted (M1). Settles the hash choice left open in ADR 0006.
+**Status:** Accepted. Settles the hash choice left open in ADR 0006.
 
 ## Context
 
@@ -31,9 +31,9 @@ against a dummy when the email is unknown, so timing doesn't reveal accounts.
   simultaneous logins at 128 MiB each could run it out of memory. Because the
   parameters are stored per hash, raising N later only needs a rehash on next login.
 - Hashing runs on libuv's thread pool, so it doesn't block other requests.
-  The pool has 4 threads by default, which caps hashes in flight. Login rate limiting comes in M5.
+  The pool has 4 threads by default, which caps hashes in flight. Login is rate limited (ADR 0018).
 
-## Interview explanation
+## In short
 
 "Passwords are hashed with scrypt from Node's standard library: salted,
 memory-hard, compared in constant time. I chose memory cost 2^15 instead of

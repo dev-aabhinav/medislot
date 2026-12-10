@@ -3,9 +3,6 @@
 What to do when something is wrong with the public demo. Each entry:
 **symptom → check → fix**. Setup and the reasons behind it: [DEPLOYMENT.md](DEPLOYMENT.md).
 
-_Clinic analogy:_ the laminated sheet behind the reception desk: "if the
-phones are down, do this", so whoever is on shift doesn't have to guess.
-
 ## Quick health check
 
 | Check                                     | Healthy answer                         | Meaning if not                                                                                 |

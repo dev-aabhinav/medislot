@@ -1,6 +1,6 @@
 # ADR 0005: Redis + BullMQ, worker as a separate process
 
-**Status:** Accepted (M0)
+**Status:** Accepted
 
 ## Context
 
@@ -28,9 +28,8 @@ generate tomorrow's slots. Some will fail (email provider down) and must retry.
 - Jobs are hints, not the source of truth: a hold that the job forgot to
   release is still free because Postgres checks `expires_at`.
 - Workers need `maxRetriesPerRequest: null` on their Redis connection.
-- Clinic analogy: the to-do list on the reception wall; workers are assistants.
 
-## Interview explanation
+## In short
 
 "Background work goes through BullMQ in a separate worker process, so a slow
 email can never slow a booking. Jobs are only an optimisation: correctness

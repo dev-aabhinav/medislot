@@ -1,6 +1,6 @@
 # ADR 0021: Deploy on free plans: Vercel + one Render service + Neon + Upstash, deployed by CI
 
-**Status:** Accepted (M8)
+**Status:** Accepted
 
 ## Context
 
@@ -18,7 +18,7 @@ free for non-commercial use.
    many API processes) and registers its `stop()` as a shutdown hook
    (`apps/api/src/lib/shutdown-hooks.ts`), so SIGTERM finishes the job in progress before exit.
 2. **Frontend on Vercel, `/api/*` rewritten to Render**: the browser sees one origin,
-   so the M1 cookie design (HttpOnly, Secure, SameSite=Lax, no CORS) stays as is.
+   so the cookie design (HttpOnly, Secure, SameSite=Lax, no CORS) stays as is.
 3. **Neon direct connection** (not PgBouncer transaction pooling) because we
    use session state: `timezone=UTC` per connection, and session-level advisory locks in the Lab.
 4. **Worker tuned for the Redis command budget**: `drainDelay` 300 s,
@@ -45,10 +45,10 @@ free for non-commercial use.
 - First visit after a quiet spell takes ~1 minute (cold start).
 - A busy demo could use up Upstash's monthly commands (~116 awake hours of idle worker); RUNBOOK lists options.
 - Migrations must stay backward compatible (old API runs on the new schema for a minute during each deploy).
-- Jobs and requests share 0.1 CPU; fine for a demo, not for real load (the M7 numbers are from a 4-vCPU machine, not this plan).
+- Jobs and requests share 0.1 CPU; fine for a demo, not for real load (the k6 numbers are from a 4-vCPU machine, not this plan).
 - Not measured yet: anything on the deployed site.
 
-## Interview explanation
+## In short
 
 "The free tier shaped the design. Render has no free workers, so the worker
 runs inside the API container but only in the primary process, and it gets

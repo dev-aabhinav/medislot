@@ -1,6 +1,6 @@
 # ADR 0015: Optimistic locking is the default booking strategy
 
-**Status:** Accepted (M3)
+**Status:** Accepted
 
 ## Context
 
@@ -44,9 +44,9 @@ indexes remain as the safety net under every strategy.
 - Every write to `slots` must bump `version`; all write paths do (`markSlotHeld`,
   confirm, cancel, reschedule, release).
 - Under normal traffic (different slots), contention is rare and the version
-  check almost always passes. **Not measured yet**: M7 will check this with k6.
+  check almost always passes. Not measured directly.
 
-## Interview explanation
+## In short
 
 "All four strategies are correct and backed by unique indexes. I measured a
 500-request storm on one slot: optimistic finished in about 76 ms vs 424 ms for

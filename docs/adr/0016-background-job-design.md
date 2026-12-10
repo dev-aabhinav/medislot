@@ -1,10 +1,10 @@
 # ADR 0016: Background jobs: queued after commit, idempotent handlers, a sweep as safety net
 
-**Status:** Accepted (M4)
+**Status:** Accepted
 
 ## Context
 
-M4 adds work that happens later or elsewhere: hold expiry, reminders, waitlist
+Some work happens later or elsewhere: hold expiry, reminders, waitlist
 promotion and offer expiry, daily slot generation, cleanup. BullMQ on Redis
 was chosen in ADR 0005. Three questions remained: where the job code lives,
 when jobs are queued relative to the database transaction, and what happens
@@ -52,7 +52,7 @@ when Redis or a worker fails.
   one message twice (at-least-once). Accepted and documented.
 - The worker image needs the API's source (already in the single Dockerfile).
 
-## Interview explanation
+## In short
 
 "Jobs are queued only after the database commits, so a job never refers to
 something that rolled back. BullMQ is at-least-once, so every handler re-reads

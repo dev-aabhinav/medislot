@@ -1,6 +1,6 @@
 # ADR 0002: Express 5 for the HTTP API
 
-**Status:** Accepted (M0)
+**Status:** Accepted
 
 ## Context
 
@@ -26,7 +26,7 @@ Express 5. The app is built in `app.ts` (`createApp(deps)`) and started in
 - Huge ecosystem (rate limiters, session stores) is available.
 - We bring our own structure (routes → services → db), documented in ARCHITECTURE.md.
 
-## Interview explanation
+## In short
 
 "Express 5 because it is the most widely understood Node framework and v5
 finally sends rejected promises to the central error handler. The framework is

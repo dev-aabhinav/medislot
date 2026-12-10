@@ -1,17 +1,7 @@
 # MediSlot Architecture
 
-> Status after **M9** (complete): schema with integrity constraints, auth and roles,
-> schedules and timezone-correct slot generation, search, the full booking
-> lifecycle (hold, confirm, cancel, atomic reschedule) with four interchangeable
-> concurrency strategies and idempotency keys, and background jobs (hold
-> expiry, reminders, waitlist promotion, daily slot generation) with retries,
-> a failed-job list and graceful shutdown, plus a Redis availability cache and
-> rate limits on login, signup and booking. **M6** adds the React frontend:
-> patient, doctor and clinic admin dashboards and the Concurrency Lab.
-> **M7** load-tests it with k6 and adds cluster mode and a search cache.
-> **M8** adds the free-plan deployment, CI/CD and a nightly demo reset.
-> **M9** adds the "Reset demo data" button and [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md)
-> (failure modes, scaling, comparisons).
+How the pieces fit together. Failure modes and scaling are in
+[SYSTEM_DESIGN.md](SYSTEM_DESIGN.md); the locking strategies in [CONCURRENCY.md](CONCURRENCY.md).
 
 ## Components
 
@@ -26,14 +16,14 @@ flowchart LR
     W -- "email (Mailpit test inbox) / SMS (mock)" --> N["Notification providers"]
 ```
 
-| Component  | Folder            | Role (clinic analogy)                                                                                |
-| ---------- | ----------------- | ---------------------------------------------------------------------------------------------------- |
-| Web app    | `apps/web`        | The waiting-room screen patients and doctors use                                                     |
-| API        | `apps/api`        | The receptionist: checks who you are, reads and writes the register                                  |
-| Worker     | `apps/worker`     | Assistants working through the to-do list on the wall                                                |
-| Shared     | `packages/shared` | The printed form both receptionist and patient fill in                                               |
-| PostgreSQL | managed service   | The register, written in pen: the truth                                                              |
-| Redis      | managed service   | Visitor-badge book (sessions), to-do list (job queues), whiteboard (cache), door guard (rate limits) |
+| Component  | Folder            | Role                                                      |
+| ---------- | ----------------- | --------------------------------------------------------- |
+| Web app    | `apps/web`        | React SPA for patients, doctors and admins                |
+| API        | `apps/api`        | HTTP API: auth, validation, booking transactions          |
+| Worker     | `apps/worker`     | BullMQ jobs: expiry, reminders, waitlist, slot generation |
+| Shared     | `packages/shared` | Zod schemas and types used by both sides                  |
+| PostgreSQL | managed service   | Source of truth; constraints enforce the booking rules    |
+| Redis      | managed service   | Sessions, job queues, caches, rate limits                 |
 
 ### API layout
 
@@ -56,7 +46,7 @@ apps/api/src/
   scripts/             migrate, seed, generate-slots, bench-*, prepare-e2e-db
 ```
 
-## Key rules (hold from M0 onward)
+## Key rules
 
 - **Correctness lives in Postgres.** Constraints and transactions prevent
   double booking. Redis and jobs make things fast and timely, but a lost cache
@@ -75,7 +65,7 @@ apps/api/src/
 - `GET /api/health/ready`: Postgres `SELECT 1` and Redis `PING` in parallel,
   1 s timeout each; `503` naming the failed dependency (stop routing traffic).
 
-## Database schema (M1)
+## Database schema
 
 ```mermaid
 erDiagram
@@ -111,7 +101,7 @@ erDiagram
 Migrations: plain SQL in `db/migrations/`, applied by `npm run db:migrate`
 (advisory lock, one transaction per file). See ADR 0013.
 
-## Authentication and roles (M1)
+## Authentication and roles
 
 ```mermaid
 sequenceDiagram
@@ -136,7 +126,7 @@ sequenceDiagram
   immediately); logout deletes the Redis key (instant revocation).
 - `401` = not logged in; `403` = wrong role.
 
-## Schedules and slot generation (M2)
+## Schedules and slot generation
 
 ```mermaid
 flowchart LR
@@ -151,14 +141,14 @@ flowchart LR
 - Slots are generated `SLOT_HORIZON_DAYS` (14) ahead by the seed,
   `npm run slots:generate`, and after every schedule/leave change
   (`rebuildFutureSlots`: lock doctor row, delete unused future slots,
-  regenerate, report bookings outside the new schedule). M4 adds a nightly job.
+  regenerate, report bookings outside the new schedule). A nightly job tops up the horizon.
 - Generation is idempotent (`ON CONFLICT DO NOTHING` + no-overlap constraint)
   and DST-correct (see ADR 0014).
 - **Bookable** is defined once (`services/availability.ts`): future, status
   `available` or `held`, no unexpired unreleased hold, no booked appointment.
 - A "day" in search/availability is the **clinic-local** calendar day.
 
-## Booking lifecycle (M3)
+## Booking lifecycle
 
 ### Life of a booking
 
@@ -254,11 +244,9 @@ is stored before it is sent; retries replay it; a concurrent duplicate gets
 `409 REQUEST_IN_PROGRESS`; a key reused with a different body gets `422`.
 5xx responses delete the key so a retry runs again.
 
-## Background jobs (M4)
+## Background jobs
 
-Clinic analogy: the queues are to-do lists pinned on the reception wall; the
-worker is the assistant working through them. The API pins a card **after**
-its database transaction commits; the worker re-reads Postgres before acting.
+The API enqueues jobs **after** its transaction commits; the worker re-reads Postgres before acting.
 
 | Queue           | Job                      | When                                       | What it does                                                         |
 | --------------- | ------------------------ | ------------------------------------------ | -------------------------------------------------------------------- |
@@ -364,11 +352,9 @@ stateDiagram-v2
     waiting --> cancelled: patient leaves
 ```
 
-## Availability cache (M5)
+## Availability cache
 
-Clinic analogy: the **whiteboard** by the entrance listing free chairs.
-Quicker to read than the register; wiped for a doctor whenever their part of
-the register changes. Booking never trusts the whiteboard (ADR 0018).
+Display only: booking never reads the cache (ADR 0018).
 
 - **What:** `GET /api/doctors/:id/availability?date=` (the calendar view).
   Response header `X-Cache: HIT | MISS`.
@@ -420,9 +406,9 @@ Measured (same machine, load-test traffic): read-only 1,414 → 4,262 req/s,
 p50 21.7 → 6.8 ms; with 20 writes/s, 94.9% hit rate
 ([record](../bench/results/2026-12-10-availability-cache.md)).
 
-## Rate limiting (M5)
+## Rate limiting
 
-Clinic analogy: the guard at the door. Sliding-window log per key in a Redis
+Sliding-window log per key in a Redis
 sorted set, one atomic Lua script (no check-then-act race between requests).
 
 | Route                       | Key                 | Limit       |
@@ -438,11 +424,10 @@ response carries `RateLimit-Limit` and `RateLimit-Remaining`. Redis down →
 `X-Forwarded-For` only through `TRUST_PROXY_HOPS` trusted proxies, so a fake
 header can't dodge the per-IP limit.
 
-## Frontend (M6)
+## Frontend
 
-React 19 single-page app, built by Vite, styled with Tailwind. Clinic analogy:
-the screens at the front desk; they only show and ask, the receptionist (API)
-decides.
+React 19 single-page app, built by Vite, styled with Tailwind. The UI
+only displays and asks; the API decides.
 
 ```
 apps/web/src/
@@ -471,7 +456,7 @@ apps/web/src/
 Rules the frontend follows:
 
 - **Same origin.** The browser only calls `/api/...` on its own host; Vite (dev)
-  and the frontend host (M8) forward it to the API. The session cookie is
+  and the frontend host forward it to the API. The session cookie is
   HttpOnly and SameSite=Lax, so no CORS and no token in JavaScript.
 - **The server decides.** Route guards and form checks are for the user's
   convenience; the API checks roles and validates every body again with the
@@ -518,7 +503,7 @@ comes from a database count after each storm, not from the app's own tally.
 admin dashboards, a 100-request Lab run, and phone-sized layouts. CI runs it
 as its own job.
 
-## Load testing and scaling (M7)
+## Load testing and scaling
 
 k6 scripts in `bench/k6/` (booking storm, browsing, mixed); results and the
 full analysis in [`bench/results/2026-12-10-k6-load-tests.md`](../bench/results/2026-12-10-k6-load-tests.md).
@@ -527,7 +512,7 @@ full analysis in [`bench/results/2026-12-10-k6-load-tests.md`](../bench/results/
 `npm start`). With `WEB_CONCURRENCY=N` it forks N copies of `server.ts` that
 share port 4000; the primary only supervises (replaces a crashed process, gives
 up after 5 crashes a minute, forwards SIGTERM so each copy shuts down
-gracefully). Default 1. Why: one Node process runs JavaScript on one core;
+gracefully). Default 1. One Node process runs JavaScript on one core;
 that was the first bottleneck measured.
 
 What changes with several processes, and how it's handled:
@@ -536,7 +521,7 @@ What changes with several processes, and how it's handled:
 | ------------------------------------ | ------------------------------------------------------------------------------------- |
 | Concurrency Lab "one run per slot"   | Postgres advisory lock on the slot (`pg_try_advisory_lock`), shared by all processes  |
 | DB pool (`DB_POOL_MAX`, default 10)  | N pools: total connections = N × `DB_POOL_MAX` (+ worker); must fit the database plan |
-| Cache hit/miss counters              | per process (already documented in M5)                                                |
+| Cache hit/miss counters              | per process                                                                           |
 | Sessions, cache, rate limits, queues | already in Redis/Postgres: shared                                                     |
 
 **Search cache.** `GET /api/doctors` answers are kept in Redis for
@@ -554,12 +539,12 @@ flowchart LR
     W1 & W2 --> R[("Redis: sessions, caches,<br/>rate limits, queues")]
 ```
 
-## Deployment (M8)
+## Deployment
 
 Details, limits and setup: [DEPLOYMENT.md](DEPLOYMENT.md); incidents: [RUNBOOK.md](RUNBOOK.md); why: ADR 0021.
 
 - **Vercel** serves the built React app and rewrites `/api/*` to Render, so
-  the browser sees one origin (cookie rules from M1 unchanged).
+  the browser sees one origin (cookie rules unchanged).
 - **One Render free web service** runs `apps/worker/src/all-in-one.ts`: the
   API (through `cluster.ts`) plus exactly one BullMQ worker in the primary
   process. On SIGTERM the API stops taking requests, then awaits shutdown
@@ -582,7 +567,7 @@ apps/worker     BullMQ worker process
 apps/web        React + Vite frontend
 packages/shared Zod schemas + types shared by all apps
 db/migrations   SQL migrations
-bench/k6        k6 load-test scripts (M7)
+bench/k6        k6 load-test scripts
 bench/results   Raw benchmark records
 scripts/        Deploy helpers run by CI (wait-for-deploy, smoke-test)
 render.yaml     Render Blueprint (API + worker service)

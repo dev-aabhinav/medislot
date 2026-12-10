@@ -1,6 +1,6 @@
 # ADR 0008: React + Vite + Tailwind for the frontend
 
-**Status:** Accepted (M0)
+**Status:** Accepted
 
 ## Context
 
@@ -22,7 +22,7 @@ React 19 + TypeScript, built by Vite into static files; Tailwind CSS v4 for styl
 - The build is a folder of static files: trivial to host on Vercel.
 - In development, Vite proxies `/api` to the API, so there is no CORS setup.
 
-## Interview explanation
+## In short
 
 "It's a logged-in dashboard app, so I didn't need server rendering. Vite gives
 a fast dev server and a static build, and Tailwind keeps styling next to markup."

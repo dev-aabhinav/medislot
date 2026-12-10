@@ -1,6 +1,6 @@
 # ADR 0001: TypeScript on Node 22, run directly (no build step)
 
-**Status:** Accepted (M0)
+**Status:** Accepted
 
 ## Context
 
@@ -35,7 +35,7 @@ namespaces, parameter properties), and imports use the real `.ts` file name.
 - Requires Node ≥ 22.18 (pinned in `.nvmrc` and `engines`).
 - Type errors do not stop the app from running, so CI must run `npm run typecheck`.
 
-## Interview explanation
+## In short
 
 "I use TypeScript for safety, but I don't compile it: Node 22 strips the types
 and runs the files directly, so there is no build step on the backend. tsc

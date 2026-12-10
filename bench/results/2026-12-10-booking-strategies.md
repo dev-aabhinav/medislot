@@ -112,6 +112,6 @@ Raw results written to ../../bench/results/2026-12-10-booking-strategies.json
    back. That is more work per loser than a read.
 5. **Limits of this test.** One slot, 99.8% losers: the worst case for contention, not
    normal traffic. Same-machine client and DB, no HTTP. Pool size fixed at 20. Normal
-   mixed traffic and HTTP-level numbers: **Not measured yet** (M7, k6).
+   mixed traffic and HTTP-level numbers: **Not measured yet** (see the k6 runs).
 
 Decision based on this: ADR 0015 (default = optimistic).

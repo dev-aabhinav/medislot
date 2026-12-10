@@ -28,4 +28,4 @@ supersedes it, so the history of _why_ stays readable.
 | [0020](0020-cluster-mode-and-search-cache.md) | Cluster mode; 5-second doctor search cache          | Accepted |
 | [0021](0021-free-tier-deployment.md)          | Free-plan deployment, worker in the API container   | Accepted |
 
-Template: Context → Decision → Alternatives considered → Consequences → Interview explanation.
+Template: Context → Decision → Alternatives considered → Consequences → In short.

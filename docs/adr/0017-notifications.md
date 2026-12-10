@@ -1,6 +1,6 @@
 # ADR 0017: Email through a test inbox, SMS behind a mock provider
 
-**Status:** Accepted (M4)
+**Status:** Accepted
 
 ## Context
 
@@ -16,7 +16,7 @@ provider is approved. The demo must never message real people.
   SMTP library needed. With no `MAILPIT_URL`, emails are printed instead.
 - SMS uses `MockSmsSender`: records and logs (number masked), sends nothing.
   Seeded patients have obviously fake numbers.
-- The production email provider is chosen in M8, on a free tier, after
+- The production email provider will be chosen on a free tier, after
   checking current pricing and asking the owner.
 
 ## Alternatives considered
@@ -33,7 +33,7 @@ provider is approved. The demo must never message real people.
 - No notification can reach a real inbox or phone from development or tests.
 - Tests use in-memory senders that can be told to fail, to test retries.
 
-## Interview explanation
+## In short
 
 "Notifications go through two tiny interfaces. Locally they land in Mailpit,
 a fake inbox, and SMS is a mock, so nothing can reach a real person and

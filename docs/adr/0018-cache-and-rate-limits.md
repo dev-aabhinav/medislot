@@ -1,6 +1,6 @@
 # ADR 0018: Versioned cache-aside for availability; sliding-window rate limits in Redis
 
-**Status:** Accepted (M5)
+**Status:** Accepted
 
 ## Context
 
@@ -51,10 +51,10 @@ The core rule stays: two patients must never get the same slot.
 - Measured: 3× read throughput at 99.9% hit rate; 94.9% with 20 writes/s
   (`bench/results/2026-12-10-availability-cache.md`).
 - Each write wipes all of one doctor's cached days: some extra misses.
-- Cache counters are per process; a fleet-wide hit rate needs summing (M8 monitoring).
+- Cache counters are per process; a fleet-wide hit rate needs summing.
 - During a Redis outage there is no rate limiting.
 
-## Interview explanation
+## In short
 
 "Availability is cache-aside in Redis with a 30-second TTL, and I invalidate by
 bumping a per-doctor version that's part of the key. That wipes every date in

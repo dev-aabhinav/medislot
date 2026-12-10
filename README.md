@@ -12,7 +12,7 @@ of people try to book it at the same moment.**
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | Live demo   | Not deployed yet: ready to deploy on free plans, steps in [DEPLOYMENT.md](docs/DEPLOYMENT.md)                                             |
 | Demo logins | `asha.patel@example.com` (patient), `meera.iyer@example.com` (doctor), `admin.lotus@example.com` (clinic admin); password `demo-password` |
-| Status      | All milestones M0–M9 complete; 260+ automated tests and 12 browser tests in CI                                                            |
+| Status      | Feature complete; 260 automated tests and 12 browser tests run in CI                                                                      |
 
 ![MediSlot demo: a patient books a slot, then the Concurrency Lab fires 500 simultaneous requests at one slot](docs/demo.gif)
 
@@ -89,7 +89,7 @@ record with the command, configuration and raw output.
 | One-slot storm, 500 simultaneous holds over HTTP, 4 strategies | Exactly 1 winner and 0 double bookings in 12/12 runs ([k6](bench/results/2026-12-10-k6-load-tests.md))                                                                 |
 | Same at database level, up to 500 concurrent                   | 40/40 storms: 1 winner, 0 double bookings; median wall at N = 500: optimistic 76.1 ms, pessimistic 423.6 ms ([record](bench/results/2026-12-10-booking-strategies.md)) |
 | Availability reads, Redis cache off → on                       | 1,414 → 4,262 req/s, hit rate 99.9% read-only, 94.9% with writes ([record](bench/results/2026-12-10-availability-cache.md))                                            |
-| Browsing at 2,000 req/s, before → after the M7 fixes           | Doctor search median 1.16 s → 1.8 ms; ~3,000 req/s at p95 41 ms after ([k6](bench/results/2026-12-10-k6-load-tests.md))                                                |
+| Browsing at 2,000 req/s, before → after fixes                  | Doctor search median 1.16 s → 1.8 ms; ~3,000 req/s at p95 41 ms after ([k6](bench/results/2026-12-10-k6-load-tests.md))                                                |
 | Mixed load (1,200 views/s + 30 bookings/s)                     | Hold p95 3.89 s → 56.5 ms; 0 double bookings ([k6](bench/results/2026-12-10-k6-load-tests.md))                                                                         |
 | Idle worker Redis traffic                                      | ~9.1 → ~1.2 commands/s with production settings ([record](bench/results/2026-12-10-redis-idle-worker-commands.md))                                                     |
 

@@ -24,7 +24,7 @@ locking strategies: [CONCURRENCY.md](CONCURRENCY.md); measured numbers: [BENCHMA
 | ------------------ | -------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | Correctness        | Zero double bookings, ever             | Postgres partial unique indexes + transactions; every strategy is a second line, not the only line |
 | Duplicate requests | A retried click never books twice      | Idempotency keys stored in Postgres                                                                |
-| Latency            | Browsing fast under load               | Redis caches for reads only; measured in M5/M7                                                     |
+| Latency            | Browsing fast under load               | Redis caches for reads only; see BENCHMARKS.md                                                     |
 | Availability       | Degrade, don't stop, when helpers fail | Cache and rate limits fail open; jobs have SQL safety nets                                         |
 | Time               | Correct across timezones and DST       | UTC `timestamptz`, clinic-local schedules converted in SQL                                         |
 | Privacy (demo)     | No real health data                    | Fake `@example.com` data, banner on every page, nightly and on-demand reset                        |
@@ -61,7 +61,7 @@ They make reads fast and work timely; Postgres decides.
 | Failure                               | What users see                                                                                                                          | Why it's safe                                                                                                                                                | Recovery                                                                                                                                                          |
 | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Redis down**                        | Slower pages (cache misses go to Postgres); rate limits off; **logins and sessions fail** (sessions live in Redis); new jobs not queued | Bookings still decided in Postgres; expiry is SQL; enqueue failures are logged, never undo a booking; the minute sweep and hourly reminder re-queue catch up | Restart Redis; safety-net jobs re-create lost work. Upgrade path: sessions in Postgres or a Redis replica                                                         |
-| **Worker down / crashed mid-job**     | Reminders and offers late                                                                                                               | Locked job's lock expires → BullMQ moves it back ("stalled") → another worker re-runs it; handlers are idempotent; holds expire by SQL anyway                | Platform restarts the worker; tested by killing a worker with SIGKILL mid-job (M4)                                                                                |
+| **Worker down / crashed mid-job**     | Reminders and offers late                                                                                                               | Locked job's lock expires → BullMQ moves it back ("stalled") → another worker re-runs it; handlers are idempotent; holds expire by SQL anyway                | Platform restarts the worker; tested by killing a worker with SIGKILL mid-job                                                                                     |
 | **API process crash**                 | One request fails                                                                                                                       | Transaction rolls back; cluster primary replaces the process                                                                                                 | Automatic                                                                                                                                                         |
 | **Postgres primary down**             | Writes and most reads fail (`/ready` = 503)                                                                                             | Nothing half-written (transactions)                                                                                                                          | Managed failover to a standby. Synchronous replica = no lost commits; async = may lose the last moments, so after failover run the double-booking check (RUNBOOK) |
 | **Postgres failover mid-request**     | Request errors; client may retry                                                                                                        | Retry carries the same idempotency key → no duplicate                                                                                                        | Client retry                                                                                                                                                      |
@@ -76,7 +76,7 @@ They make reads fast and work timely; Postgres decides.
 
 ## 5. Scaling and its limits
 
-Measured on one 4-vCPU machine (load-test traffic, M7): ~3,000 browsing req/s
+Measured on one 4-vCPU machine (load-test traffic): ~3,000 browsing req/s
 at doctor-search p95 41 ms with 2 API processes and the search cache; mixed
 load (1,200 views/s + 30 bookings/s) at hold p95 56.5 ms. Not measured yet: more
 than one machine, the deployed free plan.
@@ -90,7 +90,7 @@ than one machine, the deployed free plan.
 
 **Limits, in the order we'd hit them**
 
-1. **Postgres CPU on reads** (hit in M7, fixed with the search cache). Next
+1. **Postgres CPU on reads** (hit in the k6 runs, fixed with the search cache). Next
    step: **read replicas** for search and calendars. Replicas lag, so
    anything a booking decision depends on must still read the primary.
    Fine for the same reason caching is: displays may be stale, decisions may not.
@@ -126,7 +126,7 @@ on knowledge of their internal code.
 **Why Postgres-first instead of Redis locks?** A Redis lock + database write
 is two systems that can disagree (lock expires while the write is slow; Redis
 fails over and forgets the lock). With the hold in Postgres, the claim and
-the constraint are one transaction. The measured cost was acceptable (M3/M7).
+the constraint are one transaction. The measured cost was acceptable (see BENCHMARKS.md).
 
 ## 7. What we'd add with real users
 

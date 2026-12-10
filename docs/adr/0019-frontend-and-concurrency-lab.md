@@ -1,10 +1,10 @@
 # ADR 0019: Plain React Router SPA with small hooks; the Concurrency Lab streams from an API endpoint
 
-**Status:** Accepted (M6)
+**Status:** Accepted
 
 ## Context
 
-M6 needs patient, doctor and clinic admin dashboards, plus a Concurrency Lab
+The app needs patient, doctor and clinic admin dashboards, plus a Concurrency Lab
 that fires up to 500 simultaneous bookings at one slot, shows progress live,
 and compares four strategies with measured numbers. The API, its Zod schemas
 and its error format already exist. The app is small (about 15 screens) and
@@ -61,12 +61,12 @@ must be explainable line by line.
   per-user limit and one run per slot at a time (in-process lock: fine for one
   API server, would need Redis/Postgres locking with several).
 - Lab numbers include waiting for one of 10 pooled connections; they compare
-  strategies on the same server, they are not a capacity figure (M7 does load testing).
+  strategies on the same server, they are not a capacity figure (see the k6 runs).
 - The bundle is ~470 kB before gzip (Zod is shared with the API). Acceptable
   now; route-level code splitting is the fix if it matters.
 - Route guards in the browser are not security; every rule is enforced again by the API.
 
-## Interview explanation
+## In short
 
 "The frontend is a plain React Router app. Every request goes through one
 `api()` function, forms use the same Zod schemas as the server, and booking
