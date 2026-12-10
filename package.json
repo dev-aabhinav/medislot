@@ -23,7 +23,8 @@
     "build": "npm run build --workspaces --if-present",
     "db:migrate": "npm run db:migrate -w @medislot/api",
     "db:seed": "npm run db:seed -w @medislot/api",
-    "slots:generate": "npm run slots:generate -w @medislot/api"
+    "slots:generate": "npm run slots:generate -w @medislot/api",
+    "bench:booking": "npm run bench:booking -w @medislot/api --"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
