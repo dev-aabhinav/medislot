@@ -1,7 +1,9 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
+import type { DB } from '../src/db/database.ts';
 import type { DependencyChecks } from '../src/lib/dependencies.ts';
+import type { SessionStore } from '../src/lib/sessions.ts';
 
 // Unit tests: fake checks, no real database. Fast and deterministic.
 
@@ -9,8 +11,14 @@ const ok = () => Promise.resolve();
 const fail = () => Promise.reject(new Error('connection refused'));
 const hang = () => new Promise(() => {}); // never resolves
 
+// Health routes never touch db or sessions, so empty stand-ins are enough.
 function appWith(checks: Partial<DependencyChecks>) {
-  return createApp({ checks: { database: ok, redis: ok, ...checks } });
+  return createApp({
+    checks: { database: ok, redis: ok, ...checks },
+    db: {} as DB,
+    sessions: {} as SessionStore,
+    secureCookies: false,
+  });
 }
 
 describe('GET /api/health/live', () => {
@@ -44,6 +52,15 @@ describe('GET /api/health/ready', () => {
 });
 
 describe('unknown routes', () => {
+  it('rejects malformed JSON with 400, not 500', async () => {
+    const res = await request(appWith({}))
+      .post('/api/health/live')
+      .set('Content-Type', 'application/json')
+      .send('{"oops"');
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('INVALID_JSON');
+  });
+
   it('returns a JSON 404', async () => {
     const res = await request(appWith({})).get('/api/nope');
     expect(res.status).toBe(404);
