@@ -20,6 +20,7 @@ const LIMITS: RateLimits = {
   signupPerIp: { limit: 2, windowSeconds: 60 },
   bookingPerUser: { limit: 3, windowSeconds: 60 },
   labPerUser: { limit: 2, windowSeconds: 60 },
+  demoReset: { limit: 1, windowSeconds: 60 },
 };
 
 // A fresh limiter namespace per test, so counts never carry over.

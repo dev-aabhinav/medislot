@@ -35,6 +35,9 @@ const envSchema = z
     // 'off' disables every rate limit. Only for local load tests (k6 logs in
     // hundreds of load-test patients from one address); refused in production.
     RATE_LIMITS: z.enum(['on', 'off']).default('on'),
+    // 'on' shows the public demo's "Reset demo data" button (M9). It wipes
+    // the database, so it is off unless a deployment turns it on (render.yaml).
+    DEMO_RESET_BUTTON: z.enum(['on', 'off']).default('off'),
   })
   .refine((e) => !(e.NODE_ENV === 'production' && e.RATE_LIMITS === 'off'), {
     message: 'Rate limits cannot be turned off in production',
@@ -55,6 +58,7 @@ export type Env = {
   rateLimits: boolean;
   dbPoolMax: number;
   searchCacheTtl: number;
+  demoResetButton: boolean;
 };
 
 // `source` defaults to the real process.env, but tests pass a plain object so
@@ -84,5 +88,6 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     rateLimits: e.RATE_LIMITS === 'on',
     dbPoolMax: e.DB_POOL_MAX,
     searchCacheTtl: e.SEARCH_CACHE_TTL,
+    demoResetButton: e.DEMO_RESET_BUTTON === 'on',
   };
 }

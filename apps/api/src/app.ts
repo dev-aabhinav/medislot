@@ -14,6 +14,7 @@ import { loadUser } from './middleware/auth.ts';
 import type { RateLimiter, RateLimits } from './middleware/rate-limit.ts';
 import { authRouter } from './routes/auth.ts';
 import { bookingsRouter } from './routes/bookings.ts';
+import { demoRouter } from './routes/demo.ts';
 import { healthRouter } from './routes/health.ts';
 import { adminRouter } from './routes/admin.ts';
 import { catalogRouter } from './routes/catalog.ts';
@@ -51,6 +52,8 @@ export type AppDependencies = {
   labPoolSize?: number;
   // M7: short TTL cache for doctor search. Leave out for no caching (tests).
   searchCache?: SearchCache;
+  // M9: the public demo's "Reset demo data" button (DEMO_RESET_BUTTON). Off unless set.
+  demoReset?: boolean;
 };
 
 export function createApp(deps: AppDependencies): Express {
@@ -76,6 +79,7 @@ export function createApp(deps: AppDependencies): Express {
   app.use('/api/admin', adminRouter(deps));
   app.use('/api/bookings', bookingsRouter(deps));
   app.use('/api/waitlist', waitlistRouter(deps));
+  app.use('/api/demo', demoRouter({ ...deps, demoReset: deps.demoReset ?? false }));
   app.use('/api/lab', labRouter({ ...deps, labPoolSize: deps.labPoolSize ?? 10 }));
   app.use(
     '/api',

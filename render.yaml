@@ -45,5 +45,8 @@ services:
         value: '300'
       - key: SWEEP_EVERY
         value: '300'
+      # Shows the "Reset demo data" button (global limit: once per 10 minutes).
+      - key: DEMO_RESET_BUTTON
+        value: 'on'
       - key: DEFAULT_TIMEZONE
         value: Asia/Kolkata

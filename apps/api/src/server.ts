@@ -47,6 +47,7 @@ const app = createApp({
       : createNoSearchCache(),
   // The Lab reserves one pooled connection for its lock; the storm gets the rest.
   labPoolSize: Math.max(1, env.dbPoolMax - 1),
+  demoReset: env.demoResetButton,
 });
 // We create the HTTP server ourselves (instead of app.listen) so we hold a
 // handle to it for graceful shutdown.

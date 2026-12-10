@@ -1,12 +1,13 @@
 import { createAvailabilityCache } from '../cache/availability-cache.ts';
 import { createDatabase } from '../db/database.ts';
-import { seed } from '../db/seed.ts';
 import { createDbPool, createRedis } from '../lib/dependencies.ts';
+import { resetDemo } from '../services/demo-reset.ts';
 
 // CLI: `npm run demo:reset` (M8). Puts the PUBLIC DEMO back to its starting
 // state: wipes every user, booking and clinic, reloads the fake demo data,
 // and empties the availability cache so nobody sees yesterday's slots.
-// Runs every night from GitHub Actions (.github/workflows/demo-reset.yml).
+// Runs every night from GitHub Actions (.github/workflows/demo-reset.yml);
+// the demo's "Reset demo data" button does the same (services/demo-reset.ts).
 //
 // Why: the demo is open to anyone. Resetting daily means junk sign-ups and
 // bookings never pile up, and anything a visitor typed is gone within a day.
@@ -33,8 +34,7 @@ const horizonDays = Number(process.env.SLOT_HORIZON_DAYS ?? 14);
 const db = createDatabase(createDbPool(DATABASE_URL, 1));
 const redis = createRedis(REDIS_URL);
 try {
-  const result = await seed(db, { horizonDays });
-  await createAvailabilityCache(redis).invalidateAll();
+  const result = await resetDemo({ db, cache: createAvailabilityCache(redis), horizonDays });
   console.log(
     `Demo reset: ${result.users} users, ${result.doctors} doctors, ${result.slots} slots (fake data).`,
   );

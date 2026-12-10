@@ -49,6 +49,7 @@ export type RateLimits = {
   signupPerIp: RateLimitRule;
   bookingPerUser: RateLimitRule;
   labPerUser: RateLimitRule;
+  demoReset: RateLimitRule;
 };
 
 export const DEFAULT_RATE_LIMITS: RateLimits = {
@@ -63,6 +64,8 @@ export const DEFAULT_RATE_LIMITS: RateLimits = {
   bookingPerUser: { limit: 30, windowSeconds: 60 },
   // Concurrency Lab runs (each one is up to 500 x 4 claims).
   labPerUser: { limit: 10, windowSeconds: 60 },
+  // The demo's reset button: once per 10 minutes for the WHOLE site (M9).
+  demoReset: { limit: 1, windowSeconds: 10 * 60 },
 };
 
 // For tests that aren't about rate limiting: limits nobody reaches.
@@ -72,6 +75,7 @@ export const NO_RATE_LIMITS: RateLimits = {
   signupPerIp: { limit: 1e9, windowSeconds: 1 },
   bookingPerUser: { limit: 1e9, windowSeconds: 1 },
   labPerUser: { limit: 1e9, windowSeconds: 1 },
+  demoReset: { limit: 1e9, windowSeconds: 1 },
 };
 
 export type RateLimiter = {
