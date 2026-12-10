@@ -1,5 +1,6 @@
 # Runs on every push to main and every pull request.
-# A red CI means: do not deploy. (Deployment jobs are added in M8.)
+# A red CI means: do not deploy. The deploy job at the end runs only on main,
+# only after every other job passed (M8).
 name: CI
 
 on:
@@ -101,9 +102,74 @@ jobs:
           retention-days: 7
 
   docker:
-    # Proves the production image still builds. Not pushed anywhere yet.
+    # Proves the production image still builds (Render builds its own copy from the repo).
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - run: docker build -t medislot-backend .
+
+  deploy:
+    # Continuous deployment (M8). Order matters:
+    #   1. migrations  2. API (Render)  3. wait until the new API is live
+    #   4. frontend (Vercel)  5. smoke test through the public URL.
+    # Migrations go first, so they must be backward compatible: the OLD API
+    # keeps running against the NEW schema for a minute (add columns, never
+    # rename or drop in the same release). See docs/DEPLOYMENT.md.
+    needs: [check, e2e, docker]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # One deploy at a time; a newer push waits instead of racing.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    environment:
+      name: production
+      url: ${{ vars.PUBLIC_URL }}
+    env:
+      DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+      RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      API_URL: ${{ vars.API_URL }}
+      PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+    steps:
+      - name: Skip if production is not set up yet
+        id: ready
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$RENDER_DEPLOY_HOOK_URL" ] || [ -z "$VERCEL_TOKEN" ] || [ -z "$API_URL" ] || [ -z "$PUBLIC_URL" ]; then
+            echo "Production secrets/variables are not set; skipping deploy (see docs/DEPLOYMENT.md)."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.ready.outputs.go == 'true'
+        uses: actions/checkout@v7
+      - if: steps.ready.outputs.go == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - if: steps.ready.outputs.go == 'true'
+        run: npm ci
+      - name: 1. Run database migrations on Neon
+        if: steps.ready.outputs.go == 'true'
+        run: npm run db:migrate
+      - name: 2. Deploy the API on Render
+        if: steps.ready.outputs.go == 'true'
+        # The hook URL is a secret: anyone with it can trigger deploys.
+        run: curl --fail --silent --show-error -X POST "$RENDER_DEPLOY_HOOK_URL" > /dev/null
+      - name: 3. Wait until Render runs this commit
+        if: steps.ready.outputs.go == 'true'
+        run: node scripts/wait-for-deploy.ts "$API_URL/api/health/live" "$GITHUB_SHA"
+      - name: 4. Deploy the frontend on Vercel
+        if: steps.ready.outputs.go == 'true'
+        run: |
+          npx --yes vercel@68 pull --yes --environment=production --token="$VERCEL_TOKEN"
+          npx --yes vercel@68 build --prod --token="$VERCEL_TOKEN"
+          npx --yes vercel@68 deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+      - name: 5. Smoke test through the public URL
+        if: steps.ready.outputs.go == 'true'
+        run: node scripts/smoke-test.ts "$PUBLIC_URL"
