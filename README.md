@@ -8,9 +8,9 @@ MediSlot is a doctor appointment booking platform built around one hard rule:
 **Two patients must never receive the same appointment slot, even when hundreds
 of people try to book it at the same moment.**
 
-Status: **M0 – foundation.** The API, worker, web app, database and Redis are
-wired together with health checks, tests and CI. Booking features arrive in
-the next milestones.
+Status: **M1 – database, auth and roles.** Full schema with database-enforced
+double-booking guards, migrations, fake seed data, login with server-side
+sessions, and role-based access. Booking features arrive in M2–M3.
 
 |             |                  |
 | ----------- | ---------------- |
@@ -44,6 +44,8 @@ cd medislot
 cp .env.example .env
 npm install
 docker compose up -d --wait    # Postgres + Redis
+npm run db:migrate             # create the tables
+npm run db:seed                # fake clinics, doctors, patients (password: demo-password)
 
 npm run dev:api                # http://localhost:4000/api/health/ready
 npm run dev:worker
@@ -70,10 +72,11 @@ apps/
 packages/
   shared/     Schemas and types shared by all apps
 db/migrations/  SQL migrations
-docs/         Architecture and decision records
+docs/         Architecture, API reference and decision records
 ```
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the architecture diagram.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the architecture and schema, and
+[docs/API.md](docs/API.md) for every endpoint.
 
 ## License
 
