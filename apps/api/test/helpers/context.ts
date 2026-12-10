@@ -2,6 +2,7 @@ import { sql } from 'kysely';
 import { afterAll, beforeEach } from 'vitest';
 import { createApp } from '../../src/app.ts';
 import { createDatabase } from '../../src/db/database.ts';
+import { createRecordingProducer } from '../../src/jobs/producer.ts';
 import { createDbPool, createDependencyChecks, createRedis } from '../../src/lib/dependencies.ts';
 import { createSessionStore } from '../../src/lib/sessions.ts';
 import { redisUrl, testDatabaseUrl } from './urls.ts';
@@ -14,6 +15,9 @@ export function useTestContext() {
   const redis = createRedis(redisUrl());
   const db = createDatabase(pool);
   const sessions = createSessionStore(redis);
+  // Records which jobs WOULD be queued, so booking tests can check them
+  // without running a worker. Job handlers are tested on their own.
+  const jobs = createRecordingProducer();
   const app = createApp({
     checks: createDependencyChecks(pool, redis),
     db,
@@ -21,9 +25,12 @@ export function useTestContext() {
     secureCookies: false,
     slotHorizonDays: 14,
     bookingStrategy: 'optimistic',
+    jobs,
+    queues: null,
   });
 
   beforeEach(async () => {
+    jobs.calls.length = 0;
     await sql`TRUNCATE users, clinics, idempotency_keys RESTART IDENTITY CASCADE`.execute(db);
   });
 
@@ -31,5 +38,5 @@ export function useTestContext() {
     await Promise.allSettled([db.destroy(), redis.quit()]);
   });
 
-  return { app, db, pool, redis, sessions };
+  return { app, db, pool, redis, sessions, jobs };
 }

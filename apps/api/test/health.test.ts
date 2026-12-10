@@ -2,6 +2,7 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
 import type { DB } from '../src/db/database.ts';
+import { createRecordingProducer } from '../src/jobs/producer.ts';
 import type { DependencyChecks } from '../src/lib/dependencies.ts';
 import type { SessionStore } from '../src/lib/sessions.ts';
 
@@ -20,6 +21,8 @@ function appWith(checks: Partial<DependencyChecks>) {
     secureCookies: false,
     slotHorizonDays: 14,
     bookingStrategy: 'optimistic',
+    jobs: createRecordingProducer(),
+    queues: null,
   });
 }
 

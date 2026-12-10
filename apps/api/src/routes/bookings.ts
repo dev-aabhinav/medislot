@@ -11,6 +11,7 @@ import {
   rescheduleAppointment,
 } from '../booking/service.ts';
 import type { DB } from '../db/database.ts';
+import type { JobProducer } from '../jobs/producer.ts';
 import { HttpError } from '../lib/errors.ts';
 import { parseInput } from '../lib/validate.ts';
 import { requireRole } from '../middleware/auth.ts';
@@ -18,8 +19,12 @@ import { idempotent } from '../middleware/idempotency.ts';
 
 // Patient booking API under /api/bookings. Every state-changing route needs an
 // Idempotency-Key, so network retries and double clicks are harmless.
+//
+// After each change has COMMITTED, the route tells the job producer what
+// happened, and the producer queues the follow-up work (M4). The producer
+// never throws: if Redis is down the booking still succeeds.
 
-export type BookingRouteDeps = { db: DB; bookingStrategy: StrategyName };
+export type BookingRouteDeps = { db: DB; bookingStrategy: StrategyName; jobs: JobProducer };
 
 const idParam = z.object({ id: z.uuid() });
 
@@ -37,6 +42,8 @@ export function bookingsRouter(deps: BookingRouteDeps): Router {
       if (result.reason === 'not_found') throw new HttpError(404, 'NOT_FOUND', 'Slot not found');
       throw new HttpError(409, 'SLOT_UNAVAILABLE', 'This slot is no longer available');
     }
+    // Tidy-up job at expiry time (correctness doesn't depend on it).
+    await deps.jobs.holdCreated({ holdId: result.holdId, expiresAt: result.expiresAt });
     res.status(201).json({ hold: { id: result.holdId, slotId, expiresAt: result.expiresAt } });
   });
 
@@ -44,6 +51,10 @@ export function bookingsRouter(deps: BookingRouteDeps): Router {
   router.post('/holds/:id/confirm', once, async (req, res) => {
     const { id } = parseInput(idParam, req.params);
     const appointment = await confirmHold(deps.db, id, res.locals.user!.id);
+    await deps.jobs.appointmentBooked({
+      appointmentId: appointment.id,
+      startsAt: appointment.startsAt,
+    });
     res.status(201).json({ appointment });
   });
 
@@ -51,7 +62,8 @@ export function bookingsRouter(deps: BookingRouteDeps): Router {
   // deleting twice leaves the same result, the second just gets 404.
   router.delete('/holds/:id', async (req, res) => {
     const { id } = parseInput(idParam, req.params);
-    await releaseHold(deps.db, id, res.locals.user!.id);
+    const slotId = await releaseHold(deps.db, id, res.locals.user!.id);
+    await deps.jobs.slotFreed(slotId);
     res.status(204).end();
   });
 
@@ -61,13 +73,27 @@ export function bookingsRouter(deps: BookingRouteDeps): Router {
 
   router.post('/appointments/:id/cancel', once, async (req, res) => {
     const { id } = parseInput(idParam, req.params);
-    res.json({ appointment: await cancelAppointment(deps.db, id, res.locals.user!.id) });
+    const appointment = await cancelAppointment(deps.db, id, res.locals.user!.id);
+    // The freed chair may go to someone on the waitlist. (Its queued reminders
+    // stay in Redis but do nothing: they see status 'cancelled' and skip.)
+    await deps.jobs.slotFreed(appointment.slotId);
+    res.json({ appointment });
   });
 
   router.post('/appointments/:id/reschedule', once, async (req, res) => {
     const { id } = parseInput(idParam, req.params);
     const { newSlotId } = parseInput(rescheduleSchema, req.body);
-    const appointment = await rescheduleAppointment(deps.db, id, newSlotId, res.locals.user!.id);
+    const { appointment, freedSlotId } = await rescheduleAppointment(
+      deps.db,
+      id,
+      newSlotId,
+      res.locals.user!.id,
+    );
+    await deps.jobs.appointmentBooked({
+      appointmentId: appointment.id,
+      startsAt: appointment.startsAt,
+    });
+    await deps.jobs.slotFreed(freedSlotId);
     res.status(201).json({ appointment });
   });
 

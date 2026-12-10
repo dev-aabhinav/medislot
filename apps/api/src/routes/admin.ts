@@ -1,11 +1,28 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import type { DB } from '../db/database.ts';
+import type { Queues } from '../jobs/producer.ts';
+import { QUEUES } from '../jobs/queues.ts';
+import type { QueueName } from '../jobs/queues.ts';
 import { HttpError } from '../lib/errors.ts';
+import { parseInput } from '../lib/validate.ts';
 import { requireRole } from '../middleware/auth.ts';
 
-// GET /api/admin/clinic  (clinic admins only): the clinic this admin manages.
+// Clinic admin API (clinic admins only):
+//   GET  /api/admin/clinic                          the clinic this admin manages
+//   GET  /api/admin/failed-jobs                     jobs that used up all retries
+//   POST /api/admin/failed-jobs/:queue/:id/retry    try one again
 // Doctor and booking management for admins arrives with the dashboards (M6).
-export function adminRouter(deps: { db: DB }): Router {
+//
+// Failed jobs are system-wide, not per clinic: in this demo every admin is
+// also the operator. A real deployment would give this to an ops role.
+
+const retryParams = z.object({
+  queue: z.enum(Object.values(QUEUES) as [QueueName, ...QueueName[]]),
+  id: z.string().min(1).max(200),
+});
+
+export function adminRouter(deps: { db: DB; queues: Queues | null }): Router {
   const router = Router();
   router.use(requireRole('clinic_admin'));
 
@@ -28,5 +45,50 @@ export function adminRouter(deps: { db: DB }): Router {
     res.json({ clinic: { ...clinic, doctorCount: Number(clinic.doctorCount) } });
   });
 
+  // The "dead letter" list: a job lands here after its last retry fails (or
+  // at once, for errors that retrying can't fix). Nothing is lost silently.
+  router.get('/failed-jobs', async (_req, res) => {
+    const queues = requireQueues(deps.queues);
+    const lists = await Promise.all(
+      Object.entries(queues).map(async ([name, queue]) => {
+        const [count, jobs] = await Promise.all([queue.getFailedCount(), queue.getFailed(0, 49)]);
+        return {
+          count,
+          jobs: jobs.map((job) => ({
+            queue: name,
+            id: job.id,
+            name: job.name,
+            // Jobs carry only ids, so showing the payload leaks no personal data.
+            data: job.data,
+            failedReason: job.failedReason,
+            attemptsMade: job.attemptsMade,
+            failedAt: job.finishedOn ? new Date(job.finishedOn).toISOString() : null,
+          })),
+        };
+      }),
+    );
+    res.json({
+      total: lists.reduce((n, l) => n + l.count, 0),
+      jobs: lists.flatMap((l) => l.jobs),
+    });
+  });
+
+  router.post('/failed-jobs/:queue/:id/retry', async (req, res) => {
+    const queues = requireQueues(deps.queues);
+    const { queue, id } = parseInput(retryParams, req.params);
+    const job = await queues[queue].getJob(id);
+    if (!job) throw new HttpError(404, 'NOT_FOUND', 'Job not found');
+    if (!(await job.isFailed()))
+      throw new HttpError(409, 'NOT_FAILED', 'Only failed jobs can be retried');
+    // Moves it back to the waiting list with a fresh set of attempts.
+    await job.retry();
+    res.status(202).json({ retried: { queue, id } });
+  });
+
   return router;
+}
+
+function requireQueues(queues: Queues | null): Queues {
+  if (!queues) throw new HttpError(503, 'JOBS_UNAVAILABLE', 'The job queue is not configured');
+  return queues;
 }

@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { createApp } from './app.ts';
 import { loadEnv } from './config/env.ts';
 import { createDatabase } from './db/database.ts';
+import { createJobProducer, createQueues } from './jobs/producer.ts';
 import { createDbPool, createDependencyChecks, createRedis } from './lib/dependencies.ts';
 import { createSessionStore } from './lib/sessions.ts';
 
@@ -12,6 +13,9 @@ const env = loadEnv();
 const pool = createDbPool(env.databaseUrl);
 const redis = createRedis(env.redisUrl);
 const db = createDatabase(pool);
+// The API only ADDS jobs; the worker process (apps/worker) runs them.
+const queues = createQueues(redis);
+const jobs = createJobProducer(queues);
 
 const app = createApp({
   checks: createDependencyChecks(pool, redis),
@@ -20,6 +24,8 @@ const app = createApp({
   secureCookies: env.nodeEnv === 'production',
   slotHorizonDays: env.slotHorizonDays,
   bookingStrategy: env.bookingStrategy,
+  jobs,
+  queues,
 });
 // We create the HTTP server ourselves (instead of app.listen) so we hold a
 // handle to it for graceful shutdown.
@@ -44,6 +50,7 @@ async function shutdown(signal: string): Promise<void> {
 
   server.close(async () => {
     // db.destroy() ends the pool Kysely wraps (the same pool the checks use).
+    await jobs.close();
     await Promise.allSettled([db.destroy(), redis.quit()]);
     console.log('Shutdown complete');
     process.exit(0);

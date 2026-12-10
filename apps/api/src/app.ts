@@ -3,6 +3,7 @@ import express from 'express';
 import type { ErrorRequestHandler, Express } from 'express';
 import type { StrategyName } from '@medislot/shared';
 import type { DB } from './db/database.ts';
+import type { JobProducer, Queues } from './jobs/producer.ts';
 import type { DependencyChecks } from './lib/dependencies.ts';
 import { HttpError } from './lib/errors.ts';
 import type { SessionStore } from './lib/sessions.ts';
@@ -13,6 +14,7 @@ import { healthRouter } from './routes/health.ts';
 import { adminRouter } from './routes/admin.ts';
 import { catalogRouter } from './routes/catalog.ts';
 import { doctorRouter } from './routes/doctor.ts';
+import { waitlistRouter } from './routes/waitlist.ts';
 
 // Builds the Express app but does NOT start listening. server.ts does that.
 // Keeping them apart lets tests call routes in memory (via Supertest) with
@@ -28,6 +30,11 @@ export type AppDependencies = {
   slotHorizonDays: number;
   // Which double-booking strategy POST /api/bookings/holds uses.
   bookingStrategy: StrategyName;
+  // Queues follow-up jobs (hold expiry, reminders, waitlist) after a change.
+  jobs: JobProducer;
+  // The BullMQ queues themselves, for the admin failed-jobs view. null in
+  // tests that don't need it.
+  queues: Queues | null;
 };
 
 export function createApp(deps: AppDependencies): Express {
@@ -49,6 +56,7 @@ export function createApp(deps: AppDependencies): Express {
   app.use('/api/doctor', doctorRouter(deps));
   app.use('/api/admin', adminRouter(deps));
   app.use('/api/bookings', bookingsRouter(deps));
+  app.use('/api/waitlist', waitlistRouter(deps));
   app.use('/api', catalogRouter(deps));
 
   // Runs only if no route above answered: always reply in JSON, never HTML.
