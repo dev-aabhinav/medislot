@@ -1,0 +1,17 @@
+# Dependencies: always reinstalled from package-lock.json, never committed.
+node_modules/
+
+# Build output (web build, any compiled files).
+dist/
+coverage/
+
+# Local secrets. Only .env.example (no real values) is committed.
+.env
+.env.*
+!.env.example
+
+# Editor / OS noise.
+.DS_Store
+.vscode/
+.idea/
+*.log
