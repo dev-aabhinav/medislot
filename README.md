@@ -8,10 +8,12 @@ MediSlot is a doctor appointment booking platform built around one hard rule:
 **Two patients must never receive the same appointment slot, even when hundreds
 of people try to book it at the same moment.**
 
-Status: **M3 – booking core.** Hold → confirm → cancel → atomic reschedule,
-four interchangeable double-booking strategies with measured results,
-idempotency keys, plus schedules, timezone-correct slots, search, auth and roles.
-Background jobs arrive in M4.
+Status: **M4 – background jobs.** Hold expiry, 24 h and 1 h reminders (email
+to a test inbox, mock SMS), a waitlist with expiring offers, daily slot
+generation, retries with exponential backoff, a failed-job list, crash-safe
+workers and graceful shutdown. Built on M3's booking core: hold → confirm →
+cancel → atomic reschedule, four double-booking strategies with measured
+results, idempotency keys. Caching arrives in M5.
 
 |             |                                                                                                                                                                                                         |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -44,12 +46,12 @@ git clone https://github.com/dev-aabhinav/medislot.git
 cd medislot
 cp .env.example .env
 npm install
-docker compose up -d --wait    # Postgres + Redis
+docker compose up -d --wait    # Postgres, Redis, Mailpit (test inbox: http://localhost:8025)
 npm run db:migrate             # create the tables
 npm run db:seed                # fake clinics, doctors, patients (password: demo-password)
 
 npm run dev:api                # http://localhost:4000/api/health/ready
-npm run dev:worker
+npm run dev:worker             # runs background jobs; emails land in Mailpit
 npm run dev:web                # http://localhost:5173
 ```
 

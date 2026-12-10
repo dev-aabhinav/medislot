@@ -21,5 +21,7 @@ supersedes it, so the history of _why_ stays readable.
 | [0013](0013-schema-conventions.md)           | Schema conventions and SQL migrations               | Accepted |
 | [0014](0014-slot-generation-in-sql.md)       | Generate slots in SQL, Postgres does timezone math  | Accepted |
 | [0015](0015-default-booking-strategy.md)     | Optimistic locking is the default booking strategy  | Accepted |
+| [0016](0016-background-job-design.md)        | Jobs after commit, idempotent handlers, sweep net   | Accepted |
+| [0017](0017-notifications.md)                | Email via a test inbox, SMS behind a mock           | Accepted |
 
 Template: Context → Decision → Alternatives considered → Consequences → Interview explanation.

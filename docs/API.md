@@ -273,6 +273,41 @@ Atomic: books the new slot and cancels the old appointment in one transaction.
 Errors: `409 SLOT_UNAVAILABLE` (original appointment unchanged), `400 DIFFERENT_DOCTOR`,
 `400 SAME_SLOT`, `409 NOT_RESCHEDULABLE`, `409 CONFLICT_RETRY`, 404.
 
+## Waitlist (role: patient)
+
+When every slot of a doctor's day is taken, a patient can wait for one. When a
+slot frees up, the first patient waiting gets it **reserved for 15 minutes**
+(a hold in their name) and is notified (email, and mock SMS if they have a phone).
+
+### `POST /api/waitlist`
+
+Needs `Idempotency-Key`.
+
+```json
+{ "doctorId": "…uuid…", "date": "2026-12-11" }
+```
+
+`date` is the clinic-local day. `201 { "entry": { "id", "doctorId", "doctorName", "date", "status": "waiting", "offer": null, "createdAt" } }`.
+Errors: `409 SLOTS_AVAILABLE` (book one instead), `409 NO_SLOTS_THAT_DAY`,
+`409 ALREADY_ON_WAITLIST`, 404 (doctor), 400.
+
+### `GET /api/waitlist`
+
+Your entries, newest first. An open offer looks like
+`"status": "offered", "offer": { "slotId", "startsAt", "expiresAt" }`.
+
+### `POST /api/waitlist/:id/accept`
+
+Needs `Idempotency-Key`. Books the offered slot.
+`201 { "appointmentId": "…", "entry": { …, "status": "accepted" } }`.
+Errors: 404 (not your entry), `409 OFFER_NOT_ACTIVE`, `410 OFFER_EXPIRED`.
+
+### `DELETE /api/waitlist/:id`
+
+Leave the waitlist. If you held an offer, it passes to the next patient. `204`.
+Errors: 404, `409 NOT_CANCELLABLE` (already accepted/expired). Releasing the
+offer's hold with `DELETE /api/bookings/holds/:id` also counts as declining.
+
 ## Clinic admin
 
 ### `GET /api/admin/clinic`
@@ -292,6 +327,35 @@ Role: `clinic_admin`. The clinic this admin manages.
 ```
 
 Errors: 401, 403, 404.
+
+### `GET /api/admin/failed-jobs`
+
+Role: `clinic_admin`. Background jobs that used up their retries (kept 14 days),
+newest 50 per queue. In this demo every admin also acts as the operator.
+
+```json
+{
+  "total": 1,
+  "jobs": [
+    {
+      "queue": "notifications",
+      "id": "reminder_1h-…",
+      "name": "appointment-reminder",
+      "data": { "appointmentId": "…", "kind": "reminder_1h" },
+      "failedReason": "Mailpit responded 503",
+      "attemptsMade": 5,
+      "failedAt": "2026-12-10T12:00:00.000Z"
+    }
+  ]
+}
+```
+
+Errors: 401, 403, `503 JOBS_UNAVAILABLE`.
+
+### `POST /api/admin/failed-jobs/:queue/:id/retry`
+
+Puts the job back in its queue with fresh attempts. `202 { "retried": { "queue", "id" } }`.
+Errors: 400 (unknown queue), 404, `409 NOT_FAILED`.
 
 ## Demo accounts (after `npm run db:seed`)
 

@@ -1,10 +1,11 @@
 # MediSlot Architecture
 
-> Status after **M3**: schema with integrity constraints, auth and roles,
-> schedules and timezone-correct slot generation, search, and the full booking
+> Status after **M4**: schema with integrity constraints, auth and roles,
+> schedules and timezone-correct slot generation, search, the full booking
 > lifecycle (hold, confirm, cancel, atomic reschedule) with four interchangeable
-> concurrency strategies and idempotency keys. Background jobs arrive in M4.
-> Sections marked _(planned)_ describe the target design.
+> concurrency strategies and idempotency keys, and background jobs (hold
+> expiry, reminders, waitlist promotion, daily slot generation) with retries,
+> a failed-job list and graceful shutdown. Caching arrives in M5.
 
 ## Components
 
@@ -13,20 +14,20 @@ flowchart LR
     B["Browser<br/>React + Vite"] -- "/api/* (cookie session)" --> API["API<br/>Express 5, Node 22"]
     API -- "SQL (transactions, locks, constraints)" --> PG[("PostgreSQL 16<br/>system of record")]
     API -- "sessions; later cache, rate limits" --> R[("Redis")]
-    API -. "enqueue jobs (M4)" .-> R
+    API -- "enqueue jobs after commit" --> R
     W["Worker<br/>BullMQ"] -- "take jobs" --> R
-    W -. "release holds, waitlist, reminders (M4)" .-> PG
-    W -. "email / SMS mock (M4)" .-> N["Notification providers"]
+    W -- "release holds, waitlist, reminders" --> PG
+    W -- "email (Mailpit test inbox) / SMS (mock)" --> N["Notification providers"]
 ```
 
-| Component  | Folder            | Role (clinic analogy)                                                          |
-| ---------- | ----------------- | ------------------------------------------------------------------------------ |
-| Web app    | `apps/web`        | The waiting-room screen patients and doctors use                               |
-| API        | `apps/api`        | The receptionist: checks who you are, reads and writes the register            |
-| Worker     | `apps/worker`     | Assistants working through the to-do list on the wall                          |
-| Shared     | `packages/shared` | The printed form both receptionist and patient fill in                         |
-| PostgreSQL | managed service   | The register, written in pen: the truth                                        |
-| Redis      | managed service   | Visitor-badge book (sessions); later whiteboard (cache) and to-do list (queue) |
+| Component  | Folder            | Role (clinic analogy)                                                            |
+| ---------- | ----------------- | -------------------------------------------------------------------------------- |
+| Web app    | `apps/web`        | The waiting-room screen patients and doctors use                                 |
+| API        | `apps/api`        | The receptionist: checks who you are, reads and writes the register              |
+| Worker     | `apps/worker`     | Assistants working through the to-do list on the wall                            |
+| Shared     | `packages/shared` | The printed form both receptionist and patient fill in                           |
+| PostgreSQL | managed service   | The register, written in pen: the truth                                          |
+| Redis      | managed service   | Visitor-badge book (sessions), to-do list (job queues); later whiteboard (cache) |
 
 ### API layout
 
@@ -41,7 +42,10 @@ apps/api/src/
   services/            slots.ts (generation), availability.ts ("bookable" SQL)
   booking/strategies/  pessimistic, optimistic, constraint, serializable
   booking/service.ts   confirm, release, cancel, reschedule
-  routes/              health, auth, doctor, admin, catalog, bookings
+  waitlist/service.ts  join, promote, accept, expire, leave
+  jobs/                queues, producer (API side), handlers, processors (used by apps/worker)
+  notifications/       email (Mailpit / console), SMS (mock), notifier (send once per channel)
+  routes/              health, auth, doctor, admin, catalog, bookings, waitlist
   scripts/             migrate, seed, generate-slots, bench-booking
 ```
 
@@ -192,7 +196,9 @@ flowchart LR
     H -->|time passes| E["expires_at <= now()"]
     E --> F["slot counts as FREE immediately<br/>(SQL checks expires_at)"]
     F -->|next claim| R["expired hold released inside<br/>the claiming transaction"]
-    E -.->|M4 job| T["tidy up released_at and status"]
+    E -->|"expire-hold job (delayed 5 min)"| T["released_at set, slot back to available"]
+    E -->|"every-minute sweep (if the job was lost)"| T
+    T --> P["promote job: offer the slot to the waitlist"]
 ```
 
 ### Slot states
@@ -201,8 +207,9 @@ flowchart LR
 stateDiagram-v2
     [*] --> available: generated
     available --> held: claimSlot (5-min hold)
-    held --> available: released / expired
+    held --> available: released / expired (job or sweep)
     held --> held: expired hold taken over by another patient
+    available --> held: waitlist offer (15-min hold for the first patient waiting)
     held --> booked: confirm
     booked --> available: cancel / rescheduled away
 ```
@@ -240,10 +247,115 @@ is stored before it is sent; retries replay it; a concurrent duplicate gets
 `409 REQUEST_IN_PROGRESS`; a key reused with a different body gets `422`.
 5xx responses delete the key so a retry runs again.
 
-## Background jobs _(planned, M4)_
+## Background jobs (M4)
 
-Hold cleanup, reminders (24 h and 1 h before), waitlist promotion on
-cancellation, nightly slot generation, retries with exponential backoff.
+Clinic analogy: the queues are to-do lists pinned on the reception wall; the
+worker is the assistant working through them. The API pins a card **after**
+its database transaction commits; the worker re-reads Postgres before acting.
+
+| Queue           | Job                      | When                                       | What it does                                                         |
+| --------------- | ------------------------ | ------------------------------------------ | -------------------------------------------------------------------- |
+| `holds`         | `expire-hold`            | delayed until the hold expires             | release the hold, slot → available, queue `promote`                  |
+| `notifications` | `appointment-reminder`   | delayed until 24 h and 1 h before          | email + SMS (mock) unless cancelled; once per channel                |
+| `notifications` | `waitlist-offer`         | right after an offer is made               | tell the patient a slot is reserved for 15 minutes                   |
+| `waitlist`      | `promote`                | a slot was freed (cancel, release, expiry) | offer it to the first patient waiting for that doctor and day        |
+| `waitlist`      | `expire-offer`           | delayed until the offer expires            | close the offer, free the slot, queue `promote` for the next patient |
+| `maintenance`   | `sweep-expired`          | every minute                               | safety net: release every expired hold and offer                     |
+| `maintenance`   | `schedule-reminders`     | hourly at :05                              | re-queue reminders lost while Redis was down                         |
+| `maintenance`   | `generate-slots`         | 00:30 Asia/Kolkata daily                   | keep slots `SLOT_HORIZON_DAYS` ahead (idempotent)                    |
+| `maintenance`   | `purge-idempotency-keys` | 03:00 Asia/Kolkata daily                   | delete keys older than 24 h                                          |
+
+**Reliability rules** (ADR 0016):
+
+- **Correctness never waits for a job.** Holds and offers expire by their
+  `expires_at` column in every query; jobs only tidy up and move things along.
+- **At least once, so every handler is idempotent.** A job carries only ids;
+  the handler locks and re-reads the row and does nothing if the work is done.
+  Custom job ids (`reminder_1h-<appointment id>`) stop duplicates being queued.
+- **Notifications are recorded per channel** in `notification_log` (unique
+  index), so a retry after an SMS failure doesn't resend the email.
+- **Retries:** 5 attempts, exponential backoff 1 s, 2 s, 4 s, 8 s. Errors that
+  retrying can't fix (unknown job name) use `UnrecoverableError` and fail at once.
+- **Failed jobs** stay 14 days: `GET /api/admin/failed-jobs`, retry with
+  `POST /api/admin/failed-jobs/:queue/:id/retry`.
+- **Worker crash:** a running job holds a lock in Redis that the worker keeps
+  renewing. If the process dies, another worker's stalled-job check puts the
+  job back in the queue (tested with `SIGKILL`). A job that stalls twice fails.
+- **Graceful shutdown:** on SIGTERM the worker stops taking jobs and waits for
+  running ones (up to 30 s).
+- **Enqueue failures** (Redis down) are logged, never undo a booking; the
+  sweep and the hourly reminder job repair what was missed. Known gap: a
+  transactional outbox would close it fully; see ADR 0016.
+
+### Reminder job
+
+```mermaid
+sequenceDiagram
+    participant API
+    participant R as Redis (notifications queue)
+    participant W as Worker
+    participant PG as Postgres
+    participant N as Email / SMS
+    API->>PG: confirm hold (COMMIT)
+    API->>R: add reminder_24h, reminder_1h (delayed, fixed job ids)
+    Note over R: waits until 24 h / 1 h before
+    R->>W: job (appointmentId, kind)
+    W->>PG: appointment still booked and upcoming?
+    alt cancelled or past
+        W-->>R: done (skipped)
+    else booked
+        W->>PG: already sent on this channel? (notification_log)
+        W->>N: send
+        W->>PG: record send (unique per appointment, kind, channel)
+        W-->>R: done
+    end
+    Note over W,R: a throw = failed attempt, retried with backoff
+```
+
+### Waitlist promotion
+
+```mermaid
+sequenceDiagram
+    participant P3 as Patient 3
+    participant API
+    participant R as Redis
+    participant W as Worker
+    participant PG as Postgres
+    participant P1 as Patient 1 (first in line)
+    P3->>API: cancel appointment
+    API->>PG: cancel, slot available (COMMIT)
+    API->>R: promote(slotId)
+    R->>W: promote
+    W->>PG: lock slot, still free? first waiting entry (FOR UPDATE SKIP LOCKED)
+    W->>PG: insert 15-min hold for P1, entry offered (COMMIT)
+    W->>R: waitlist-offer (now), expire-offer (in 15 min)
+    R->>W: waitlist-offer
+    W->>P1: "a slot is reserved for you"
+    alt P1 accepts in time
+        P1->>API: POST /api/waitlist/:id/accept
+        API->>PG: confirm the hold → appointment, entry accepted
+    else 15 minutes pass
+        R->>W: expire-offer
+        W->>PG: entry expired, release hold, slot available
+        W->>R: promote(slotId) → next patient
+    end
+```
+
+Why an offer is a **hold**: every existing double-booking guard (the partial
+unique index on active holds, `bookableSlot`, all four strategies) already
+treats the slot as taken, so no new locking rules were needed.
+
+### Waitlist entry states
+
+```mermaid
+stateDiagram-v2
+    [*] --> waiting: join (day is full)
+    waiting --> offered: promote (slot freed)
+    offered --> accepted: accept within 15 min
+    offered --> expired: 15 min pass → next patient
+    offered --> cancelled: patient leaves / releases the hold
+    waiting --> cancelled: patient leaves
+```
 
 ## Repository layout
 
