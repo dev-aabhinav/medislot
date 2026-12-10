@@ -1,3 +1,5 @@
+import { strategySchema } from '@medislot/shared';
+import type { StrategyName } from '@medislot/shared';
 import { z } from 'zod';
 
 // Every setting the API reads from the environment is declared here, in one
@@ -14,6 +16,8 @@ const envSchema = z.object({
   DEFAULT_TIMEZONE: z.string().default('Asia/Kolkata'),
   // How many days ahead slots are generated (the daily job in M4 keeps it topped up).
   SLOT_HORIZON_DAYS: z.coerce.number().int().min(1).max(90).default(14),
+  // Which double-booking strategy the booking API uses (see docs/CONCURRENCY.md).
+  BOOKING_STRATEGY: strategySchema.default('optimistic'),
 });
 
 export type Env = {
@@ -23,6 +27,7 @@ export type Env = {
   redisUrl: string;
   defaultTimezone: string;
   slotHorizonDays: number;
+  bookingStrategy: StrategyName;
 };
 
 // `source` defaults to the real process.env, but tests pass a plain object so
@@ -45,5 +50,6 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     redisUrl: e.REDIS_URL,
     defaultTimezone: e.DEFAULT_TIMEZONE,
     slotHorizonDays: e.SLOT_HORIZON_DAYS,
+    bookingStrategy: e.BOOKING_STRATEGY,
   };
 }

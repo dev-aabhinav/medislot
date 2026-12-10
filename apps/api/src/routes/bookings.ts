@@ -1,0 +1,75 @@
+import { Router } from 'express';
+import { createHoldSchema, rescheduleSchema } from '@medislot/shared';
+import type { StrategyName } from '@medislot/shared';
+import { z } from 'zod';
+import { strategies } from '../booking/strategies/index.ts';
+import {
+  cancelAppointment,
+  confirmHold,
+  listMyAppointments,
+  releaseHold,
+  rescheduleAppointment,
+} from '../booking/service.ts';
+import type { DB } from '../db/database.ts';
+import { HttpError } from '../lib/errors.ts';
+import { parseInput } from '../lib/validate.ts';
+import { requireRole } from '../middleware/auth.ts';
+import { idempotent } from '../middleware/idempotency.ts';
+
+// Patient booking API under /api/bookings. Every state-changing route needs an
+// Idempotency-Key, so network retries and double clicks are harmless.
+
+export type BookingRouteDeps = { db: DB; bookingStrategy: StrategyName };
+
+const idParam = z.object({ id: z.uuid() });
+
+export function bookingsRouter(deps: BookingRouteDeps): Router {
+  const router = Router();
+  router.use(requireRole('patient'));
+  const once = idempotent(deps);
+  const strategy = strategies[deps.bookingStrategy];
+
+  // Step 1: hold a slot for 5 minutes. This is the contested step.
+  router.post('/holds', once, async (req, res) => {
+    const { slotId } = parseInput(createHoldSchema, req.body);
+    const result = await strategy.claimSlot(deps.db, { slotId, patientId: res.locals.user!.id });
+    if (!result.ok) {
+      if (result.reason === 'not_found') throw new HttpError(404, 'NOT_FOUND', 'Slot not found');
+      throw new HttpError(409, 'SLOT_UNAVAILABLE', 'This slot is no longer available');
+    }
+    res.status(201).json({ hold: { id: result.holdId, slotId, expiresAt: result.expiresAt } });
+  });
+
+  // Step 2: confirm before the hold expires.
+  router.post('/holds/:id/confirm', once, async (req, res) => {
+    const { id } = parseInput(idParam, req.params);
+    const appointment = await confirmHold(deps.db, id, res.locals.user!.id);
+    res.status(201).json({ appointment });
+  });
+
+  // Give a hold back early. DELETE is idempotent by nature (no key needed):
+  // deleting twice leaves the same result, the second just gets 404.
+  router.delete('/holds/:id', async (req, res) => {
+    const { id } = parseInput(idParam, req.params);
+    await releaseHold(deps.db, id, res.locals.user!.id);
+    res.status(204).end();
+  });
+
+  router.get('/appointments', async (_req, res) => {
+    res.json({ appointments: await listMyAppointments(deps.db, res.locals.user!.id) });
+  });
+
+  router.post('/appointments/:id/cancel', once, async (req, res) => {
+    const { id } = parseInput(idParam, req.params);
+    res.json({ appointment: await cancelAppointment(deps.db, id, res.locals.user!.id) });
+  });
+
+  router.post('/appointments/:id/reschedule', once, async (req, res) => {
+    const { id } = parseInput(idParam, req.params);
+    const { newSlotId } = parseInput(rescheduleSchema, req.body);
+    const appointment = await rescheduleAppointment(deps.db, id, newSlotId, res.locals.user!.id);
+    res.status(201).json({ appointment });
+  });
+
+  return router;
+}

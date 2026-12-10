@@ -20,6 +20,7 @@ export function useTestContext() {
     sessions,
     secureCookies: false,
     slotHorizonDays: 14,
+    bookingStrategy: 'optimistic',
   });
 
   beforeEach(async () => {

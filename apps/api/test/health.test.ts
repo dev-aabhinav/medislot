@@ -19,6 +19,7 @@ function appWith(checks: Partial<DependencyChecks>) {
     sessions: {} as SessionStore,
     secureCookies: false,
     slotHorizonDays: 14,
+    bookingStrategy: 'optimistic',
   });
 }
 

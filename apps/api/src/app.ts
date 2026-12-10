@@ -1,12 +1,14 @@
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import type { ErrorRequestHandler, Express } from 'express';
+import type { StrategyName } from '@medislot/shared';
 import type { DB } from './db/database.ts';
 import type { DependencyChecks } from './lib/dependencies.ts';
 import { HttpError } from './lib/errors.ts';
 import type { SessionStore } from './lib/sessions.ts';
 import { loadUser } from './middleware/auth.ts';
 import { authRouter } from './routes/auth.ts';
+import { bookingsRouter } from './routes/bookings.ts';
 import { healthRouter } from './routes/health.ts';
 import { adminRouter } from './routes/admin.ts';
 import { catalogRouter } from './routes/catalog.ts';
@@ -24,6 +26,8 @@ export type AppDependencies = {
   secureCookies: boolean;
   // How many days ahead slots are generated when a doctor edits their schedule.
   slotHorizonDays: number;
+  // Which double-booking strategy POST /api/bookings/holds uses.
+  bookingStrategy: StrategyName;
 };
 
 export function createApp(deps: AppDependencies): Express {
@@ -44,6 +48,7 @@ export function createApp(deps: AppDependencies): Express {
   app.use('/api/auth', authRouter(deps));
   app.use('/api/doctor', doctorRouter(deps));
   app.use('/api/admin', adminRouter(deps));
+  app.use('/api/bookings', bookingsRouter(deps));
   app.use('/api', catalogRouter(deps));
 
   // Runs only if no route above answered: always reply in JSON, never HTML.
