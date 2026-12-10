@@ -1,12 +1,13 @@
 # MediSlot Architecture
 
-> Status after **M5**: schema with integrity constraints, auth and roles,
+> Status after **M6**: schema with integrity constraints, auth and roles,
 > schedules and timezone-correct slot generation, search, the full booking
 > lifecycle (hold, confirm, cancel, atomic reschedule) with four interchangeable
 > concurrency strategies and idempotency keys, and background jobs (hold
 > expiry, reminders, waitlist promotion, daily slot generation) with retries,
 > a failed-job list and graceful shutdown, plus a Redis availability cache and
-> rate limits on login, signup and booking. The frontend arrives in M6.
+> rate limits on login, signup and booking. **M6** adds the React frontend:
+> patient, doctor and clinic admin dashboards and the Concurrency Lab.
 
 ## Components
 
@@ -44,10 +45,11 @@ apps/api/src/
   booking/strategies/  pessimistic, optimistic, constraint, serializable
   booking/service.ts   confirm, release, cancel, reschedule
   waitlist/service.ts  join, promote, accept, expire, leave
+  lab/service.ts       Concurrency Lab storms (strategies called directly) + DB check
   jobs/                queues, producer (API side), handlers, processors (used by apps/worker)
   notifications/       email (Mailpit / console), SMS (mock), notifier (send once per channel)
-  routes/              health, auth, doctor, admin, catalog, bookings, waitlist
-  scripts/             migrate, seed, generate-slots, bench-booking
+  routes/              health, auth, doctor, admin, catalog, bookings, waitlist, lab
+  scripts/             migrate, seed, generate-slots, bench-*, prepare-e2e-db
 ```
 
 ## Key rules (hold from M0 onward)
@@ -431,6 +433,86 @@ response carries `RateLimit-Limit` and `RateLimit-Remaining`. Redis down →
 **fail open** (requests allowed, logged). Client IP comes from
 `X-Forwarded-For` only through `TRUST_PROXY_HOPS` trusted proxies, so a fake
 header can't dodge the per-IP limit.
+
+## Frontend (M6)
+
+React 19 single-page app, built by Vite, styled with Tailwind. Clinic analogy:
+the screens at the front desk; they only show and ask, the receptionist (API)
+decides.
+
+```
+apps/web/src/
+  main.tsx, App.tsx    entry; every route and who may see it
+  lib/                 api.ts (the only fetch), format.ts (dates, money, timezones),
+                       countdown.ts, use-async.ts, use-idempotent.ts, form.ts, lab-stream.ts
+  auth/                AuthProvider (who is logged in) + RequireRole guard
+  components/          Layout (demo banner, role menu), ui (buttons, fields, states),
+                       DateStrip, SlotGrid, HoldPanel, ApiStatus
+  pages/               Home, Login, Signup, NotFound
+    patient/           DoctorSearch, DoctorDetail (calendar, hold, confirm, waitlist), Appointments
+    doctor/            DoctorDay, WeeklySchedule, Leave
+    admin/             ClinicOverview (+ bookings, cache stats), Doctors, FailedJobs
+    lab/               ConcurrencyLab
+```
+
+| Route                                          | Who                     | What                                                                                |
+| ---------------------------------------------- | ----------------------- | ----------------------------------------------------------------------------------- |
+| `/`, `/doctors`                                | anyone                  | landing, search (filters live in the URL)                                           |
+| `/doctors/:id`                                 | anyone; patient to book | 14-day calendar, 5-min hold with countdown, waitlist when full, `?reschedule=` mode |
+| `/appointments`                                | patient                 | upcoming, cancel, reschedule, waitlist offers                                       |
+| `/doctor`, `/doctor/schedule`, `/doctor/leave` | doctor                  | day list, weekly hours, leave                                                       |
+| `/admin`, `/admin/doctors`, `/admin/jobs`      | clinic admin            | clinic + bookings + cache, doctors, failed jobs                                     |
+| `/lab`                                         | logged in               | Concurrency Lab                                                                     |
+
+Rules the frontend follows:
+
+- **Same origin.** The browser only calls `/api/...` on its own host; Vite (dev)
+  and the frontend host (M8) forward it to the API. The session cookie is
+  HttpOnly and SameSite=Lax, so no CORS and no token in JavaScript.
+- **The server decides.** Route guards and form checks are for the user's
+  convenience; the API checks roles and validates every body again with the
+  same Zod schemas from `packages/shared`.
+- **Times:** the API sends UTC; the browser formats in the clinic's timezone
+  (calendars, doctor and admin views) or the user's (their own lists).
+- **Idempotency keys** on every booking write. A key is reused only when the
+  first try's outcome is unknown (network error or 5xx), so a retry can't book twice.
+- **Every screen has loading, error (with retry) and empty states**; old
+  requests are aborted when filters change, so a slow answer can't overwrite a newer one.
+
+### Concurrency Lab
+
+```mermaid
+sequenceDiagram
+    participant B as Browser (/lab)
+    participant API as API (lab route)
+    participant PG as PostgreSQL
+    B->>API: POST /api/lab/runs {slotId, strategy, requests}
+    API->>PG: slot free? (else 409 SLOT_NOT_FREE)
+    loop each strategy
+        API-->>B: {"type":"start"}
+        par N claims at once (pool of 10 connections)
+            API->>PG: claimSlot(strategy) for load-test patient i
+        end
+        API-->>B: {"type":"progress"} every 50 ms
+        API->>PG: count active holds + appointments on the slot
+        API-->>B: {"type":"result", doubleBookings: 0}
+        API->>PG: release lab holds, free the slot
+    end
+    API-->>B: {"type":"done"}
+```
+
+The claims run inside the API process with the same strategy functions the
+booking route uses (not through HTTP), so the numbers measure the locking
+strategy, not the network or rate limiter. The "zero double bookings" verdict
+comes from a database count after each storm, not from the app's own tally.
+
+### Browser tests
+
+`npm run e2e` (Playwright) starts the API on port 4100 against its own
+`<db>_e2e` database (re-seeded each run) and Redis database 1, plus Vite on
+5174, then clicks through booking, holds seen by a second patient, doctor and
+admin dashboards, a 100-request Lab run, and phone-sized layouts. CI runs it
+as its own job.
 
 ## Repository layout
 

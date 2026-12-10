@@ -150,4 +150,4 @@ Every one of the 40 recorded storms: exactly one success, zero double bookings.
 
 **Default: optimistic** (`BOOKING_STRATEGY=optimistic`), see
 [ADR 0015](adr/0015-default-booking-strategy.md). The other three stay
-selectable for the Concurrency Lab (M6) and future comparisons.
+selectable for the Concurrency Lab (M6, `POST /api/lab/runs`, see ADR 0019) and future comparisons.

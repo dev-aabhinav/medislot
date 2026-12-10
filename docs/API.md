@@ -182,6 +182,29 @@ Errors: 401, 403, 404.
 
 All doctor routes act on the **logged-in** doctor; ids are never taken from the URL for "my" data.
 
+### `GET /api/doctor/appointments?date=YYYY-MM-DD`
+
+Role: `doctor`. The doctor's appointments on a clinic-local day, all statuses, by time.
+
+```json
+{
+  "date": "2026-12-11",
+  "appointments": [
+    {
+      "id": "…",
+      "status": "booked",
+      "startsAt": "2026-12-11T03:30:00.000Z",
+      "endsAt": "2026-12-11T03:45:00.000Z",
+      "patientName": "Asha Patel",
+      "doctorId": "…",
+      "doctorName": "Dr Meera Iyer"
+    }
+  ]
+}
+```
+
+Errors: 400 (bad date), 401, 403, 404 (no doctor profile).
+
 ### `GET /api/doctor/schedule`
 
 `200 { "blocks": [{ "dayOfWeek": 1, "startTime": "09:00", "endTime": "13:00" }] }`
@@ -324,6 +347,7 @@ Role: `clinic_admin`. The clinic this admin manages.
     "id": "…",
     "name": "Lotus Family Clinic (demo)",
     "city": "Bengaluru",
+    "address": "12 Example Road",
     "timezone": "Asia/Kolkata",
     "doctorCount": 3
   }
@@ -331,6 +355,64 @@ Role: `clinic_admin`. The clinic this admin manages.
 ```
 
 Errors: 401, 403, 404.
+
+Every admin route below is scoped to the admin's own clinic: another clinic's
+doctor id answers 404, never someone else's data.
+
+### `PATCH /api/admin/clinic`
+
+Body: any of `{ "name", "city", "address" }` (at least one). `200 { "clinic": … }`.
+Errors: 400, 401, 403.
+
+### `GET /api/admin/doctors`
+
+```json
+{
+  "doctors": [
+    {
+      "id": "…",
+      "fullName": "Dr Meera Iyer",
+      "email": "meera.iyer@example.com",
+      "specialty": "General Physician",
+      "bio": "…",
+      "consultationFeePaise": 50000,
+      "slotDurationMinutes": 15,
+      "upcomingAppointments": 4
+    }
+  ]
+}
+```
+
+### `POST /api/admin/doctors`
+
+Creates the doctor's login and profile in one transaction.
+
+```json
+{
+  "fullName": "Dr New Doctor",
+  "email": "new.doctor@example.com",
+  "password": "first-password",
+  "specialty": "Dermatologist",
+  "consultationFeePaise": 80000,
+  "slotDurationMinutes": 20,
+  "bio": ""
+}
+```
+
+Fee is whole paise (₹800 = 80000, max ₹10,000); slot length is 10, 15, 20, 30
+or 60 minutes. `201 { "doctor": … }`. Errors: 400, `409 EMAIL_TAKEN`.
+
+### `PATCH /api/admin/doctors/:id`
+
+Body: any of `{ "specialty", "consultationFeePaise", "slotDurationMinutes", "bio" }`.
+Changing `slotDurationMinutes` rebuilds the doctor's free future slots (booked
+ones stay): `200 { "doctor": …, "slots": { "removed": 40, "created": 30, "bookingsOutsideSchedule": 0 } }`;
+otherwise `"slots": null`. Errors: 400, 404.
+
+### `GET /api/admin/bookings?date=YYYY-MM-DD`
+
+Every appointment in the clinic on that clinic-local day (max 500), same row
+shape as `GET /api/doctor/appointments`.
 
 ### `GET /api/admin/failed-jobs`
 
@@ -366,6 +448,34 @@ Errors: 400 (unknown queue), 404, `409 NOT_FAILED`.
 Role: `clinic_admin`. Availability cache counters since this API process started.
 `200 { "availability": { "hits": 120, "misses": 8, "errors": 0, "invalidations": 5, "hitRate": 0.9375 } }`
 
+## Concurrency Lab (any logged-in user)
+
+### `POST /api/lab/runs`
+
+```json
+{ "slotId": "…", "strategy": "all", "requests": 100 }
+```
+
+`strategy` is `pessimistic`, `optimistic`, `constraint`, `serializable` or
+`all` (one after another); `requests` is 2–500. Fires that many simultaneous
+hold attempts at the slot from load-test patient accounts, then checks the
+database and frees the slot again.
+
+The answer is **streamed** as newline-delimited JSON
+(`Content-Type: application/x-ndjson`), one event per line:
+
+```
+{"type":"start","strategy":"pessimistic","requests":100,"poolSize":10}
+{"type":"progress","strategy":"pessimistic","settled":37,"counts":{"success":1,"unavailable":36,"conflict":0,"error":0}}
+{"type":"result","result":{"strategy":"pessimistic","requests":100,"counts":{…},"attempts":100,"wallMs":180.4,"throughputRps":554.3,"latencyMs":{"p50":…,"p95":…,"p99":…,"max":…},"activeHoldsAfter":1,"bookedAfter":0,"doubleBookings":0}}
+… (start / progress / result for each strategy)
+{"type":"done"}
+```
+
+Errors before the stream starts are normal JSON: 400, 401, 404,
+`409 SLOT_NOT_FREE`, `409 LAB_BUSY` (a run on this slot is in progress), 429.
+An error after it started arrives as `{"type":"error","message":"…"}`.
+
 ## Rate limits
 
 | Route                                | Per          | Limit                |
@@ -373,6 +483,7 @@ Role: `clinic_admin`. Availability cache counters since this API process started
 | `POST /api/auth/login`               | IP and email | 20 and 10 per 15 min |
 | `POST /api/auth/signup`              | IP           | 10 per hour          |
 | Booking and waitlist writes (shared) | patient      | 30 per minute        |
+| `POST /api/lab/runs`                 | user         | 10 per minute        |
 
 Over the limit:
 
