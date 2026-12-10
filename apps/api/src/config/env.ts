@@ -12,6 +12,8 @@ const envSchema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
   DEFAULT_TIMEZONE: z.string().default('Asia/Kolkata'),
+  // How many days ahead slots are generated (the daily job in M4 keeps it topped up).
+  SLOT_HORIZON_DAYS: z.coerce.number().int().min(1).max(90).default(14),
 });
 
 export type Env = {
@@ -20,6 +22,7 @@ export type Env = {
   databaseUrl: string;
   redisUrl: string;
   defaultTimezone: string;
+  slotHorizonDays: number;
 };
 
 // `source` defaults to the real process.env, but tests pass a plain object so
@@ -41,5 +44,6 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     databaseUrl: e.DATABASE_URL,
     redisUrl: e.REDIS_URL,
     defaultTimezone: e.DEFAULT_TIMEZONE,
+    slotHorizonDays: e.SLOT_HORIZON_DAYS,
   };
 }
