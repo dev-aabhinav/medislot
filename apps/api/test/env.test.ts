@@ -31,4 +31,12 @@ describe('loadEnv', () => {
       /DATABASE_URL/,
     );
   });
+
+  it('rate limits are on by default, can be turned off locally, never in production', () => {
+    expect(loadEnv(valid).rateLimits).toBe(true);
+    expect(loadEnv({ ...valid, RATE_LIMITS: 'off' }).rateLimits).toBe(false);
+    expect(() => loadEnv({ ...valid, NODE_ENV: 'production', RATE_LIMITS: 'off' })).toThrow(
+      /RATE_LIMITS/,
+    );
+  });
 });

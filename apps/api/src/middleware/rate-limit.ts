@@ -122,6 +122,16 @@ export function createRateLimiter(
   };
 }
 
+// Allows everything without touching Redis. Only for local load tests
+// (RATE_LIMITS=off), so the measurements show the booking path itself.
+export function createNoRateLimiter(): RateLimiter {
+  return {
+    async hit(_key, rule) {
+      return { allowed: true, remaining: rule.limit, retryAfterMs: 0 };
+    },
+  };
+}
+
 // Express middleware: `keys` turns a request into one or more limiter keys;
 // the request is refused if ANY of them is over its limit.
 export function rateLimit(
