@@ -58,6 +58,48 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  e2e:
+    # A real browser clicks through the app: Vite dev server -> API -> Postgres + Redis.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: medislot
+          POSTGRES_PASSWORD: medislot
+          POSTGRES_DB: medislot
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U medislot -d medislot"
+          --health-interval 2s --health-timeout 3s --health-retries 15
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s --health-timeout 3s --health-retries 15
+    env:
+      DATABASE_URL: postgres://medislot:medislot@localhost:5432/medislot
+      REDIS_URL: redis://localhost:6379
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Downloads the Chromium build that matches the installed Playwright version.
+      - run: npx playwright install --with-deps chromium
+        working-directory: apps/web
+      - run: npm run e2e
+      - uses: actions/upload-artifact@v6
+        if: failure()
+        with:
+          name: playwright-traces
+          path: apps/web/test-results
+          retention-days: 7
+
   docker:
     # Proves the production image still builds. Not pushed anywhere yet.
     runs-on: ubuntu-latest
