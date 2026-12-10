@@ -1,0 +1,45 @@
+import { z } from 'zod';
+
+// Every setting the API reads from the environment is declared here, in one
+// place. The app reads `env.apiPort`, never `process.env.API_PORT` directly,
+// so a typo is a compile error instead of a silent `undefined`.
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  // Environment variables are always strings. z.coerce turns "4000" into 4000,
+  // and the checks after it reject "abc", "-1" or "99999".
+  API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  REDIS_URL: z.url({ protocol: /^rediss?$/ }),
+  DEFAULT_TIMEZONE: z.string().default('Asia/Kolkata'),
+});
+
+export type Env = {
+  nodeEnv: 'development' | 'test' | 'production';
+  apiPort: number;
+  databaseUrl: string;
+  redisUrl: string;
+  defaultTimezone: string;
+};
+
+// `source` defaults to the real process.env, but tests pass a plain object so
+// they never depend on (or change) the machine's real environment.
+export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
+  const result = envSchema.safeParse(source);
+  if (!result.success) {
+    // Fail fast at startup with a readable list, instead of crashing later
+    // on the first request that happens to need the missing value.
+    const problems = result.error.issues
+      .map((issue) => `  - ${issue.path.join('.')}: ${issue.message}`)
+      .join('\n');
+    throw new Error(`Invalid environment configuration:\n${problems}`);
+  }
+  const e = result.data;
+  return {
+    nodeEnv: e.NODE_ENV,
+    apiPort: e.API_PORT,
+    databaseUrl: e.DATABASE_URL,
+    redisUrl: e.REDIS_URL,
+    defaultTimezone: e.DEFAULT_TIMEZONE,
+  };
+}
