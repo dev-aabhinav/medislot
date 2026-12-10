@@ -7,6 +7,7 @@ import { createDatabase } from './db/database.ts';
 import { createJobProducer, createQueues } from './jobs/producer.ts';
 import { createDbPool, createDependencyChecks, createRedis } from './lib/dependencies.ts';
 import { createSessionStore } from './lib/sessions.ts';
+import { runShutdownHooks } from './lib/shutdown-hooks.ts';
 import {
   createNoRateLimiter,
   createRateLimiter,
@@ -65,10 +66,13 @@ async function shutdown(signal: string): Promise<void> {
   shuttingDown = true;
   console.log(`${signal} received, shutting down...`);
 
-  // Safety net: if something hangs, exit anyway after 10s.
-  setTimeout(() => process.exit(1), 10_000).unref();
+  // Safety net: if something hangs, exit anyway. 25s: an in-process worker
+  // (free plan) may be finishing a job, and Render waits 30s before SIGKILL.
+  setTimeout(() => process.exit(1), 25_000).unref();
 
   server.close(async () => {
+    // e.g. the in-process background worker finishing its current job.
+    await runShutdownHooks();
     // db.destroy() ends the pool Kysely wraps (the same pool the checks use).
     await jobs.close();
     await Promise.allSettled([db.destroy(), redis.quit()]);

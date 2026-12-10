@@ -1,5 +1,6 @@
 import cluster from 'node:cluster';
 import { availableParallelism } from 'node:os';
+import { runShutdownHooks } from './lib/shutdown-hooks.ts';
 
 // Production entry point: runs the API on several CPU cores.
 //
@@ -62,12 +63,13 @@ if (count === 1 || !cluster.isPrimary) {
     if (shuttingDown) return;
     shuttingDown = true;
     console.log(`${signal} received, stopping ${count} API processes...`);
-    setTimeout(() => process.exit(1), 15_000).unref();
+    setTimeout(() => process.exit(1), 25_000).unref();
     for (const worker of Object.values(cluster.workers ?? {})) worker?.process.kill(signal);
     const check = setInterval(() => {
       if (Object.keys(cluster.workers ?? {}).length === 0) {
         clearInterval(check);
-        process.exit(0);
+        // Then anything else in this process (the in-process worker, M8).
+        void runShutdownHooks().then(() => process.exit(0));
       }
     }, 100);
   };

@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./jobs": "./src/jobs/index.ts"
+    "./jobs": "./src/jobs/index.ts",
+    "./cluster": "./src/cluster.ts",
+    "./shutdown-hooks": "./src/lib/shutdown-hooks.ts"
   },
   "scripts": {
     "dev": "node --watch --env-file-if-exists=../../.env src/server.ts",
@@ -15,6 +17,7 @@
     "slots:generate": "node --env-file-if-exists=../../.env src/scripts/generate-slots.ts",
     "bench:booking": "node --env-file-if-exists=../../.env src/scripts/bench-booking.ts",
     "bench:availability": "node --env-file-if-exists=../../.env src/scripts/bench-availability.ts",
+    "demo:reset": "node --env-file-if-exists=../../.env src/scripts/demo-reset.ts",
     "loadtest:users": "node --env-file-if-exists=../../.env src/scripts/seed-load-users.ts"
   },
   "dependencies": {

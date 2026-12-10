@@ -1,6 +1,7 @@
 # One image for both backend processes. The platform picks which one runs:
-#   API:    node apps/api/src/server.ts     (the default CMD below)
-#   Worker: node apps/worker/src/main.ts
+#   API:          node apps/api/src/cluster.ts       (the default CMD below)
+#   Worker:       node apps/worker/src/main.ts
+#   Both at once: node apps/worker/src/all-in-one.ts (free hosting, render.yaml)
 # Same code, same dependencies, two start commands: they can never be out of
 # sync, and there is only one image to build and scan.
 
