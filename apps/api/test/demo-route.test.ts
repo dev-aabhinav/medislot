@@ -40,7 +40,7 @@ describe('demo reset button', () => {
     const app = appWith(false);
     expect((await request(app).get('/api/demo')).body).toEqual({ resetEnabled: false });
     const visitor = await createPatient(ctx.db);
-    expect((await request(app).post('/api/demo/reset')).status).toBe(404);
+    expect((await request(app).post('/api/demo/reset').send({})).status).toBe(404);
     expect(await userExists(visitor.id)).toBe(true);
   });
 
@@ -48,7 +48,12 @@ describe('demo reset button', () => {
     const app = appWith(true);
     expect((await request(app).get('/api/demo')).body).toEqual({ resetEnabled: true });
     const visitor = await createPatient(ctx.db);
-    const res = await request(app).post('/api/demo/reset');
+    // A plain cross-site form post (not JSON) is refused before anything happens.
+    const form = await request(app).post('/api/demo/reset').type('form').send('x=1');
+    expect(form.status).toBe(415);
+    expect(await userExists(visitor.id)).toBe(true);
+
+    const res = await request(app).post('/api/demo/reset').send({});
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ reset: true, doctors: 8 });
     expect(String(res.headers['set-cookie'])).toMatch(/medislot_session=;/);
@@ -57,8 +62,11 @@ describe('demo reset button', () => {
 
   it('can be pressed once per window for the whole site, whoever presses it', async () => {
     const app = appWith(true, 1);
-    expect((await request(app).post('/api/demo/reset')).status).toBe(200);
-    const second = await request(app).post('/api/demo/reset').set('X-Forwarded-For', '203.0.113.9');
+    expect((await request(app).post('/api/demo/reset').send({})).status).toBe(200);
+    const second = await request(app)
+      .post('/api/demo/reset')
+      .set('X-Forwarded-For', '203.0.113.9')
+      .send({});
     expect(second.status).toBe(429);
     expect(second.headers['retry-after']).toBeDefined();
   });

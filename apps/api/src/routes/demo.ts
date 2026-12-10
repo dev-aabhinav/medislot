@@ -34,8 +34,15 @@ export function demoRouter(deps: {
 
   router.post(
     '/reset',
-    (_req, _res, next) => {
+    (req, _res, next) => {
       if (!deps.demoReset) throw new HttpError(404, 'NOT_FOUND', 'Route not found');
+      // No login is needed, so a hostile page could try to make visitors'
+      // browsers press the button with a plain HTML form. Forms can't send
+      // JSON across sites without the browser asking our permission first
+      // (CORS preflight), so requiring JSON blocks that.
+      if (!req.is('application/json')) {
+        throw new HttpError(415, 'JSON_REQUIRED', 'Send Content-Type: application/json');
+      }
       next();
     },
     // Same key for every caller = one budget for the whole site.

@@ -492,7 +492,8 @@ The footer shows "Reset demo data" only when this is `true`.
 
 ### `POST /api/demo/reset`
 
-No login needed (demo passwords are public). Wipes every user, booking, hold,
+No login needed (demo passwords are public). Body `{}` with
+`Content-Type: application/json` (refuses plain form posts, `415`). Wipes every user, booking, hold,
 waitlist entry and clinic, reloads the fake demo data in one transaction,
 empties the availability cache and clears the caller's session cookie.
 

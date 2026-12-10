@@ -32,7 +32,7 @@ export function DemoResetButton() {
     setBusy(true);
     setMessage(null);
     try {
-      await api('/api/demo/reset', { method: 'POST' });
+      await api('/api/demo/reset', { method: 'POST', body: {} });
       // Full page load: every screen and the logged-in user start fresh.
       window.location.assign('/');
     } catch (err) {
