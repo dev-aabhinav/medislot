@@ -1,11 +1,7 @@
 import type { ColumnType, Generated, Insertable, Selectable } from 'kysely';
 
-// TypeScript description of the tables in db/migrations, used by Kysely to
-// type-check every query: a misspelled column is a compile error.
-//
-// Generated<T>: the database fills it in (DEFAULT), so it's optional on insert.
-// ColumnType<Select, Insert, Update>: different types for reading vs writing.
-// Timestamps come back from `pg` as JS Date objects.
+// Table types for Kysely, kept in sync with db/migrations by hand.
+// Generated<T> = has a DEFAULT; timestamps come back as Date.
 
 type CreatedAt = ColumnType<Date, Date | string | undefined, never>;
 

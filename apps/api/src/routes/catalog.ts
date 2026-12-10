@@ -11,13 +11,13 @@ import { parseInput } from '../lib/validate.ts';
 import { bookableSlot, localDayEnd, localDayStart } from '../services/availability.ts';
 
 // Public browsing: clinics, specialties, doctor search, profiles, availability.
-// No login needed to look (like a clinic's notice board); booking (M3) needs login.
+// No login needed to look (like a clinic's notice board); booking needs login.
 //
 // Every time is returned as a UTC ISO string plus the clinic's timezone.
 // The browser converts to the viewer's own timezone for display.
 
-// Built once at startup. (M7 profiling: building a Zod schema inside the
-// handler cost ~22 µs per request vs ~0.3 µs to reuse one.)
+// Built once: creating the schema per request showed up in a CPU profile
+// (~22 µs vs ~0.3 µs per parse).
 const idParams = z.object({ id: z.uuid() });
 
 export function catalogRouter(deps: {
@@ -49,7 +49,7 @@ export function catalogRouter(deps: {
   // GET /api/doctors?specialty=&clinicId=&date=&q=&limit=&offset=
   router.get('/doctors', async (req, res) => {
     const q = parseInput(doctorSearchQuerySchema, req.query);
-    // M7: served from a few-seconds-old cache when possible (search-cache.ts).
+    // served from a few-seconds-old cache when possible (search-cache.ts).
     const { value, hit } = await deps.searchCache.getOrLoad(q, () => searchDoctors(q));
     res.setHeader('X-Cache', hit ? 'HIT' : 'MISS');
     res.json(value);
@@ -147,7 +147,7 @@ export function catalogRouter(deps: {
     const { id } = parseInput(idParams, req.params);
     const { date } = parseInput(availabilityQuerySchema, req.query);
 
-    // Cache-aside (M5): the whole answer for (doctor, date) is cached in Redis
+    // Cache-aside: the whole answer for (doctor, date) is cached in Redis
     // for up to 30s and wiped whenever that doctor's slots change. An unknown
     // doctor is never cached (the 404 is thrown inside load()).
     const { value, hit } = await deps.cache.getOrLoad(id, date, () => loadAvailability(id, date));

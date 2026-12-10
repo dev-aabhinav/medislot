@@ -1,6 +1,6 @@
 // One error type for every "expected" failure (bad input, not logged in,
 // forbidden, conflict). Routes `throw new HttpError(...)`; the central error
-// handler in app.ts turns it into a JSON response. Anything that is NOT an
+// handler in app.ts turns it into a JSON response. Anything that is not an
 // HttpError is a bug and becomes a generic 500.
 
 export class HttpError extends Error {

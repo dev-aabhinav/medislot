@@ -4,16 +4,10 @@ import type { NotificationKind } from '../db/types.ts';
 import type { EmailSender } from './email.ts';
 import type { SmsSender } from './sms.ts';
 
-// Sends one notification to one user over every channel they have (email
-// always, SMS if they gave a phone number), at most once per channel.
-//
-// Why "at most once" needs care: a job can run twice (it crashed after
-// sending, BullMQ retried it). Before each channel we check notification_log;
-// after sending we record it. The unique index makes the record itself
-// race-proof. The gap that remains: a crash AFTER sending but BEFORE
-// recording sends that one message twice. No system can close that gap
-// without the provider's help (an idempotency key on their side), so we
-// accept "at least once, almost always exactly once". See docs/ARCHITECTURE.md.
+// Sends to every channel the user has (email, plus SMS if they have a phone),
+// at most once per channel: check notification_log before, record after
+// (unique index). A crash between sending and recording can still send twice;
+// closing that needs the provider's own idempotency key.
 
 export type Notification = {
   userId: string;

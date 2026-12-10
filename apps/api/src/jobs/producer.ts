@@ -4,16 +4,10 @@ import { withTimeout } from '../lib/with-timeout.ts';
 import { DEFAULT_JOB_OPTIONS, QUEUES, REMINDER_LEAD_MS, jobIds } from './queues.ts';
 import type { QueueName, ReminderKind } from './queues.ts';
 
-// The producer is how the API (and jobs themselves) put cards on the to-do
-// lists. Callers describe WHAT happened ("a hold was created", "a slot was
-// freed"); the producer decides which jobs that means and when they run.
-//
-// IMPORTANT: these are called AFTER the database transaction has committed.
-// If Redis is down, the booking has still happened and must not be undone,
-// so every method logs the error instead of throwing. Nothing about
-// correctness depends on these jobs: holds and offers expire by their
-// `expires_at` column, and the every-minute sweep (maintenance queue) tidies
-// up anything a lost job missed. See docs/adr/0016.
+// Called after the transaction commits. Enqueue errors are logged, not
+// thrown: the booking already happened, and nothing depends on these jobs for
+// correctness (expiry is checked in SQL, the minute sweep catches anything
+// lost). See ADR 0016.
 export interface JobProducer {
   holdCreated(hold: { holdId: string; expiresAt: Date | string }): Promise<void>;
   appointmentBooked(appt: { appointmentId: string; startsAt: Date | string }): Promise<void>;
@@ -127,7 +121,7 @@ export async function scheduleReminders(
   return scheduled;
 }
 
-// For API tests that don't run a worker: records what WOULD be queued.
+// For API tests that don't run a worker: records what would be queued.
 export function createRecordingProducer(): JobProducer & {
   calls: { type: keyof JobProducer; payload: unknown }[];
 } {

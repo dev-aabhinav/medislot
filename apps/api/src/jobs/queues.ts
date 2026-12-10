@@ -1,15 +1,7 @@
 import type { JobsOptions } from 'bullmq';
 
-// Queue names and job payloads in ONE place, shared by the producer (API)
-// and the consumer (worker), so they can never disagree on a spelling.
-//
-// Clinic analogy: each queue is a separate to-do list pinned on the reception
-// wall ("holds to tidy", "patients to phone", "waitlist calls"), and each
-// card on a list is a job.
-//
-// Rule for every job here: the job carries only IDS, never copies of data.
-// The handler re-reads the current state from Postgres, because by the time
-// the job runs things may have changed (the appointment may be cancelled).
+// Queue names and payloads shared by API and worker. Jobs carry ids only;
+// handlers re-read Postgres because things may have changed by then.
 
 export const QUEUES = {
   system: 'system',

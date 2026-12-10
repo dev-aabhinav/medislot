@@ -2,14 +2,9 @@ import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type pg from 'pg';
 
-// A deliberately tiny migration runner (~40 lines) so every step is visible:
-//
-//   1. Take a Postgres advisory lock, so two deploys starting at the same time
-//      can't run the same migration twice.
-//   2. Read which files are already recorded in schema_migrations.
-//   3. Apply each new .sql file, in filename order, inside its own transaction,
-//      and record it in the SAME transaction: a file is either fully applied
-//      and recorded, or not applied at all.
+// Small migration runner: take an advisory lock (two deploys can't race),
+// apply each new .sql file in name order, and record it in the same
+// transaction so a file is either fully applied or not at all.
 
 // Any constant number works; it just has to be the same for every runner.
 const MIGRATION_LOCK_ID = 727_001;

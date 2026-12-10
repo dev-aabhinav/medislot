@@ -3,13 +3,9 @@ import { sql } from 'kysely';
 import { createDatabase } from '../db/database.ts';
 import { hashPassword } from '../lib/password.ts';
 
-// CLI: `npm run loadtest:users -- 500`. Creates load-test patient accounts
-// loadtest.k6.1@example.com … loadtest.k6.N@example.com for the k6 scripts
-// (bench/k6). They are clearly labelled LOAD-TEST accounts, not people.
-// Refuses to run in production.
-//
-// One scrypt hash is computed and shared by every account: hashing 500
-// passwords would take ~a minute and prove nothing.
+// npm run loadtest:users -- 500 - creates loadtest.k6.N@example.com accounts
+// for the k6 scripts. Not in production. All share one scrypt hash, otherwise
+// hashing 500 passwords takes about a minute.
 
 export const LOAD_TEST_PASSWORD = 'load-test-password';
 

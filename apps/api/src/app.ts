@@ -22,7 +22,7 @@ import { doctorRouter } from './routes/doctor.ts';
 import { labRouter } from './routes/lab.ts';
 import { waitlistRouter } from './routes/waitlist.ts';
 
-// Builds the Express app but does NOT start listening. server.ts does that.
+// Builds the Express app but does not start listening. server.ts does that.
 // Keeping them apart lets tests call routes in memory (via Supertest) with
 // fake dependencies, without opening a port.
 
@@ -41,7 +41,7 @@ export type AppDependencies = {
   // The BullMQ queues themselves, for the admin failed-jobs view. null in
   // tests that don't need it.
   queues: Queues | null;
-  // M5: availability cache (or createNoCache()), and rate limiting.
+  // availability cache (or createNoCache()), and rate limiting.
   cache: AvailabilityCache;
   rateLimiter: RateLimiter;
   rateLimits: RateLimits;
@@ -50,9 +50,9 @@ export type AppDependencies = {
   trustProxyHops?: number;
   // DB pool size, shown in Concurrency Lab results (requests queue for it).
   labPoolSize?: number;
-  // M7: short TTL cache for doctor search. Leave out for no caching (tests).
+  // short TTL cache for doctor search. Leave out for no caching (tests).
   searchCache?: SearchCache;
-  // M9: the public demo's "Reset demo data" button (DEMO_RESET_BUTTON). Off unless set.
+  // The public demo's "Reset demo data" button (DEMO_RESET_BUTTON). Off unless set.
   demoReset?: boolean;
 };
 

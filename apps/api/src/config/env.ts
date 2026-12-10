@@ -16,7 +16,7 @@ const envSchema = z
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
     REDIS_URL: z.url({ protocol: /^rediss?$/ }),
     DEFAULT_TIMEZONE: z.string().default('Asia/Kolkata'),
-    // How many days ahead slots are generated (the daily job in M4 keeps it topped up).
+    // How many days ahead slots are generated (the daily job keeps it topped up).
     SLOT_HORIZON_DAYS: z.coerce.number().int().min(1).max(90).default(14),
     // Which double-booking strategy the booking API uses (see docs/CONCURRENCY.md).
     BOOKING_STRATEGY: strategySchema.default('optimistic'),
@@ -27,7 +27,7 @@ const envSchema = z
     AVAILABILITY_CACHE: z.enum(['on', 'off']).default('on'),
     // Seconds an availability answer may be served from Redis.
     AVAILABILITY_CACHE_TTL: z.coerce.number().int().min(1).max(3600).default(30),
-    // Seconds a doctor-search answer may be reused (M7). 0 = no search cache.
+    // Seconds a doctor-search answer may be reused. 0 = no search cache.
     SEARCH_CACHE_TTL: z.coerce.number().int().min(0).max(300).default(5),
     // Postgres connections this API process keeps open (pg.Pool max). Managed
     // databases cap total connections, so this is a setting, not a constant.
@@ -35,7 +35,7 @@ const envSchema = z
     // 'off' disables every rate limit. Only for local load tests (k6 logs in
     // hundreds of load-test patients from one address); refused in production.
     RATE_LIMITS: z.enum(['on', 'off']).default('on'),
-    // 'on' shows the public demo's "Reset demo data" button (M9). It wipes
+    // 'on' shows the public demo's "Reset demo data" button. It wipes
     // the database, so it is off unless a deployment turns it on (render.yaml).
     DEMO_RESET_BUTTON: z.enum(['on', 'off']).default('off'),
   })

@@ -1,16 +1,8 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import type { ScryptOptions } from 'node:crypto';
 
-// Password hashing with scrypt, built into Node (no native add-on to install).
-// See ADR 0012.
-//
-// Clinic analogy: we never keep a copy of your house key. We keep a mould
-// that only YOUR key fits, made so slowly that trying millions of keys
-// against a stolen mould takes years.
-//
-// Stored format: scrypt$N$r$p$<salt base64>$<hash base64>
-// The parameters travel with each hash, so we can raise N later and old
-// hashes still verify.
+// scrypt from node:crypto (ADR 0012). Format: scrypt$N$r$p$<salt>$<hash>,
+// so parameters can be raised later without breaking old hashes.
 
 const N = 2 ** 15; // CPU/memory cost: ~32 MiB and tens of ms per hash
 const r = 8; // block size

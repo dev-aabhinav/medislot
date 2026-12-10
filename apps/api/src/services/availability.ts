@@ -1,13 +1,8 @@
 import { sql } from 'kysely';
 
-// What "bookable" means, in ONE place. A slot is bookable when:
-//   - it is in the future,
-//   - its status is 'available', or 'held' by a hold that has since expired,
-//   - nobody holds it right now (a hold past expires_at no longer counts,
-//     even if the cleanup job hasn't run yet: correctness doesn't depend on Redis),
-//   - it has no 'booked' appointment.
-// The status column and the hold/appointment rows are checked together, so the
-// answer stays right whichever concurrency strategy (M3) updated what.
+// SQL condition for "bookable": in the future, status available (or held by
+// an expired hold), no unexpired hold, no booked appointment. Expiry is checked
+// here, so it doesn't depend on the cleanup job having run.
 export function bookableSlot(alias: string) {
   const s = sql.ref(alias);
   return sql<boolean>`(

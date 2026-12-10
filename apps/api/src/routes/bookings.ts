@@ -20,14 +20,10 @@ import { idempotent } from '../middleware/idempotency.ts';
 import { rateLimit } from '../middleware/rate-limit.ts';
 import type { RateLimiter, RateLimits } from '../middleware/rate-limit.ts';
 
-// Patient booking API under /api/bookings. Every state-changing route needs an
-// Idempotency-Key, so network retries and double clicks are harmless.
-//
-// After each change has COMMITTED, the route tells the job producer what
-// happened, and the producer queues the follow-up work (M4). The producer
-// never throws: if Redis is down the booking still succeeds.
+// Patient booking routes. All writes need an Idempotency-Key. Follow-up jobs
+// are queued after commit; the producer never throws.
 
-// M5: every change also invalidates the availability cache for the slot's
+// Every change also invalidates the availability cache for the slot's
 // doctor, and state-changing routes are rate limited per patient.
 
 export type BookingRouteDeps = {

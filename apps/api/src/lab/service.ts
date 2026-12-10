@@ -7,21 +7,10 @@ import type { AvailabilityCache } from '../cache/availability-cache.ts';
 import type { DB } from '../db/database.ts';
 import { HttpError } from '../lib/errors.ts';
 
-// Concurrency Lab: the live demo of the core rule. Fires N simultaneous hold attempts at
-// ONE real slot through the chosen strategy, the same code path the booking
-// API uses, then checks the DATABASE to prove there is exactly one winner.
-//
-// Clinic analogy: N people rush the desk at the same instant asking for the
-// same chair. The lab counts who got it, who was told "taken", and then
-// opens the register to check only one name is written.
-//
-// Honesty rules (from the project brief):
-//   - The simulated patients are load-test accounts (loadtest.lab.N@example.com)
-//     that can't log in; every number shown is measured during this run.
-//   - Afterwards the lab releases its holds, so the slot is bookable again.
-//
-// Calls the strategy functions directly (like bench:booking), so the HTTP
-// layer, idempotency and rate limits are not part of the measurement.
+// Concurrency Lab: fire N simultaneous claims at one real slot through a
+// strategy, then count holds/appointments in the database. Uses load-test
+// accounts that can't log in, calls the strategies directly (no HTTP or rate
+// limits in the numbers) and releases the holds afterwards.
 
 const percentile = (sorted: number[], p: number) =>
   sorted.length
@@ -29,13 +18,8 @@ const percentile = (sorted: number[], p: number) =>
     : 0;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-// One lab run per slot at a time: two overlapping runs on the same slot
-// would make each other's numbers meaningless. M7 runs the API as several
-// processes (cluster mode), so an in-memory Set is not enough any more: we
-// take a Postgres ADVISORY LOCK keyed on the slot. It's visible to every API
-// process and server, and Postgres drops it by itself if our connection dies.
-// (Advisory = Postgres doesn't attach it to any row; only code that asks for
-// the same key is affected.)
+// One run per slot at a time, across all API processes: advisory lock keyed
+// on the slot. Postgres drops it if the connection dies.
 const labLockKey = (slotId: string) => sql`hashtextextended(${'lab:' + slotId}, 0)`;
 
 // Load-test patients, created once and reused. Their password hash 'x' is not
@@ -154,7 +138,7 @@ async function storm(
   );
   const wallMs = performance.now() - t0;
 
-  // The proof: ask the DATABASE how many patients hold or have booked the slot.
+  // The proof: ask the database how many patients hold or have booked the slot.
   const { rows } = await sql<{ holds: number; booked: number }>`
     SELECT
       (SELECT count(*)::int FROM slot_holds

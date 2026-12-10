@@ -4,7 +4,7 @@ import { DEMO_PASSWORD, seed } from '../src/db/seed.ts';
 import { useTestContext } from './helpers/context.ts';
 import { api } from './helpers/waitlist-day.ts';
 
-// Endpoints added for the M6 dashboards: a doctor's day, and clinic admin
+// Dashboard endpoints: a doctor's day, and clinic admin
 // management (clinic, doctors, bookings). Admin data is scoped to their clinic.
 
 const ctx = useTestContext();

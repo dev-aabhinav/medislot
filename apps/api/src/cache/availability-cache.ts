@@ -3,35 +3,17 @@ import { sql } from 'kysely';
 import type { DB } from '../db/database.ts';
 import { withTimeout } from '../lib/with-timeout.ts';
 
-// Redis cache for "which slots does Dr X have on date D?" (the calendar view,
-// the most-read endpoint in a booking app).
+// Redis cache for a doctor's slots on one date (the calendar view).
 //
-// Clinic analogy: the WHITEBOARD by the entrance listing free chairs. Reading
-// it is quicker than opening the register. Whenever the register changes for a
-// doctor, the receptionist wipes that doctor's part of the board.
+// Display only: holds always go to Postgres, so a stale entry can at worst
+// show a taken slot as free (hold gets 409) or hide a free one until the TTL.
 //
-// THE RULE: the whiteboard is only for LOOKING. Booking never trusts it: a
-// hold always goes to Postgres, where the constraints decide. So the worst a
-// stale cache can do is show a slot as free that turns out taken (the hold
-// gets a 409) or hide a free slot for up to TTL seconds. It can never cause a
-// double booking.
-//
-// Pattern: CACHE-ASIDE (lazy loading). Read: try Redis; on a miss, query
-// Postgres and store the answer with a TTL. Write: change Postgres, then
-// INVALIDATE (never update) the cache.
-//
-// Invalidation by VERSION NUMBER instead of deleting keys:
-//   key = avail:v1:<global version>:<doctor version>:<doctorId>:<date>
-// Invalidating a doctor = INCR their version: one O(1) command wipes every
-// date at once, and old keys simply expire. It also closes the classic
-// cache-aside race:
-//   1. reader reads version 7, queries Postgres (old data)...
-//   2. writer commits a booking and bumps the version to 8
-//   3. reader stores its OLD data under version 7
-// Nobody reads version 7 any more, so the stale entry is never served. With
-// plain "DEL key", step 3 would put stale data back for a full TTL.
-// The GLOBAL version is for changes touching every doctor (the nightly slot
-// generation).
+// Cache-aside. Keys include a global and a per-doctor version:
+//   avail:v1:<global>:<doctor>:<doctorId>:<date>
+// Invalidating a doctor is one INCR, and it avoids the usual race where a slow
+// reader writes old data back after an invalidation (it writes it under the
+// old version, which nobody reads). The global version is for the nightly
+// slot generation, which touches everyone.
 
 export type CacheStats = { hits: number; misses: number; errors: number; invalidations: number };
 
@@ -77,7 +59,7 @@ export function createAvailabilityCache(redis: Redis, opts: CacheOptions = {}): 
     async getOrLoad<T>(doctorId: string, date: string, load: () => Promise<T>) {
       let key: string | null;
       try {
-        // Both versions in ONE round trip. A missing version counts as 0.
+        // Both versions in one round trip. A missing version counts as 0.
         const [g, d] = await withTimeout(
           redis.mget(globalVersionKey, doctorVersionKey(doctorId)),
           timeoutMs,

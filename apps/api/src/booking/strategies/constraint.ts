@@ -3,16 +3,9 @@ import type { BookingStrategy } from './types.ts';
 import { markSlotHeld, PG, pgCode, releaseExpiredHolds } from './common.ts';
 import { HOLD_MINUTES } from '@medislot/shared';
 
-// Strategy 3: LET A UNIQUE CONSTRAINT DECIDE.
-//
-// Clinic analogy: the register physically has one box per slot. Whoever writes
-// in the box first wins; the next person finds the box already filled.
-//
-// No explicit lock and no version: just INSERT the hold. The partial unique
-// index slot_holds_one_active_per_slot (one unreleased hold per slot) lets
-// exactly one insert succeed. A second concurrent insert WAITS for the first
-// transaction, then fails with a unique violation (23505) → conflict.
-// The INSERT ... SELECT ... WHERE also refuses past or booked slots.
+// Strategy 3: no lock, no version check. Insert the hold and let the partial
+// unique index (one unreleased hold per slot) reject the loser with 23505.
+// The INSERT ... SELECT ... WHERE also skips past or booked slots.
 
 export const constraint: BookingStrategy = {
   name: 'constraint',

@@ -1,17 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { Redis } from 'ioredis';
 
-// Server-side sessions stored in Redis (ADR 0006).
-//
-// Clinic analogy: at login the desk hands you a visitor badge with a random
-// number. The desk's book says which person that badge belongs to. Tearing
-// the page out of the book (logout, or an admin revoking access) makes the
-// badge useless immediately, even though you still hold it.
-//
-// - The browser gets only a random token in an httpOnly cookie.
-// - Redis stores  session:<sha256(token)>  ->  { userId }  with a TTL.
-// - We store the HASH of the token, so someone who reads a Redis dump still
-//   can't use the keys to log in as anyone.
+// Sessions in Redis (ADR 0006). The cookie holds a random token; Redis keys
+// use its sha256, so a Redis dump can't be used to log in.
 
 export const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60; // 7 days
 

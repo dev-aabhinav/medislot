@@ -4,12 +4,8 @@ import { createDatabase } from '../db/database.ts';
 import { migrate, MIGRATIONS_DIR } from '../db/migrate.ts';
 import { seed } from '../db/seed.ts';
 
-// Used by the browser end-to-end tests (apps/web/e2e): makes sure the
-// separate e2e database exists, migrates it, and loads fresh demo data, so
-// every e2e run starts from the same known state. Never touches the database
-// you develop against: the database name must end in "_e2e".
-// It also empties the e2e Redis database (sessions, rate-limit counters,
-// cache), which must be a numbered database other than 0.
+// Fresh state for the Playwright run: create/migrate/seed the *_e2e database
+// and flush its Redis db (must not be db 0). Refuses other database names.
 
 const url = process.env.DATABASE_URL;
 if (!url) {

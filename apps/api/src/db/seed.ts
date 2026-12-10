@@ -7,7 +7,7 @@ import { generateSlots, isoDate } from '../services/slots.ts';
 // domain reserved for examples that can never receive real mail. No real
 // health information is ever stored.
 //
-// All demo accounts share one password (shown on the demo login page in M6).
+// All demo accounts share one password (shown on the demo login page).
 
 export const DEMO_PASSWORD = 'demo-password';
 
@@ -98,7 +98,7 @@ const slug = (name: string) =>
     .toLowerCase()
     .replace(/[^a-z]+/g, '.');
 
-// Clears every table and inserts the demo data, all inside ONE transaction:
+// Clears every table and inserts the demo data, all inside one transaction:
 // if anything fails, the database is left exactly as it was.
 export async function seed(
   db: DB,

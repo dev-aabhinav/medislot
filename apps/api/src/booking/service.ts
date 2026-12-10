@@ -6,15 +6,9 @@ import type { Database } from '../db/types.ts';
 import { HttpError } from '../lib/errors.ts';
 import { PG, pgCode } from './strategies/common.ts';
 
-// Everything after the contested "claim" step. These operations act on ONE
+// Everything after the contested "claim" step. These operations act on one
 // patient's own hold or appointment, so a plain row lock (FOR UPDATE) is
 // enough; the strategies only matter where many patients compete for a slot.
-//
-// Clinic analogy for the lifecycle:
-//   hold    → sticky note with your name (5 min)
-//   confirm → copy it into the register in pen, peel off the sticky note
-//   cancel  → strike through the register line; the chair is free again
-//   reschedule → in one move: write the new line, strike the old one
 
 const slotTaken = () => new HttpError(409, 'SLOT_UNAVAILABLE', 'This slot is no longer available');
 
@@ -47,8 +41,8 @@ export async function confirmHoldInTransaction(
   holdId: string,
   patientId: string,
 ): Promise<string> {
-  // Lock MY hold row. "patient_id = me" means another patient's hold id
-  // simply isn't found (404), so holds can't be stolen by guessing ids.
+  // Lock my hold row. "patient_id = me" means another patient's hold id
+  // isn't found (404), so holds can't be stolen by guessing ids.
   const { rows } = await sql<{ slotId: string; active: boolean; released: boolean }>`
       SELECT slot_id AS "slotId",
              expires_at > now() AS active,
@@ -144,7 +138,7 @@ export async function cancelAppointment(db: DB, appointmentId: string, patientId
   return appointmentDto(db, appointmentId);
 }
 
-// Atomic reschedule: book the new slot AND cancel the old appointment in ONE
+// Atomic reschedule: book the new slot and cancel the old appointment in one
 // transaction. If the new slot can't be taken, nothing changes: the patient
 // keeps their original appointment. Also returns the slot that was freed, so
 // the caller can offer it to the waitlist.
@@ -178,14 +172,14 @@ export async function rescheduleAppointment(
       }
       if (old.slotId === newSlotId) throw new HttpError(400, 'SAME_SLOT', 'Pick a different slot');
 
-      // Lock BOTH slots, always in id order. If two patients swap slots at the
+      // Lock both slots, always in id order. If two patients swap slots at the
       // same moment (A→B and B→A), both lock the lower id first, so one simply
       // waits for the other instead of each holding one lock and waiting
       // forever for the other (a deadlock).
       await sql`SELECT id FROM slots WHERE id IN (${old.slotId}, ${newSlotId}) ORDER BY id FOR UPDATE`.execute(
         trx,
       );
-      // Then read the state in a NEW statement, so it sees anything committed
+      // Then read the state in a new statement, so it sees anything committed
       // while we waited for the locks (same lesson as pessimistic.ts).
       const locked = await sql<{ id: string; doctorId: string; claimable: boolean }>`
         SELECT s.id, s.doctor_id AS "doctorId",

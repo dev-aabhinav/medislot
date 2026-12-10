@@ -14,21 +14,10 @@ import type { DB } from '../db/database.ts';
 import { HttpError } from '../lib/errors.ts';
 import { bookableSlot } from '../services/availability.ts';
 
-// The waitlist, in four moves:
-//   join     patient asks to be told about a fully booked day
-//   promote  a slot frees up → offer it to the FIRST person waiting for that
-//            doctor and day, reserving it with a hold in their name
-//   accept   the patient confirms within WAITLIST_OFFER_MINUTES → appointment
-//   expire   they didn't answer → release the slot, promote the next person
-//
-// Clinic analogy: the receptionist phones the first name on the list and
-// keeps the chair for them for 15 minutes ("pencilled in for you"). No reply?
-// She rubs it out and phones the next name.
-//
-// Why an offer is a HOLD: the double-booking protection already built in M1
-// and M3 (partial unique index on active holds, bookableSlot, all four
-// strategies) treats the offered slot as taken without any new rules. Two
-// patients can't both have it, and nobody browsing can grab it meanwhile.
+// Waitlist: join a full day -> on a freed slot, offer it to the first person
+// as a hold in their name -> accept within WAITLIST_OFFER_MINUTES, or it
+// expires and goes to the next person. Making the offer a hold means the
+// existing unique index and bookableSlot() already keep everyone else off it.
 
 const ENTRY_DTO_SQL = sql`
   SELECT w.id, w.doctor_id AS "doctorId", u.full_name AS "doctorName",
@@ -61,7 +50,7 @@ async function entryDto(db: DB, entryId: string): Promise<WaitlistEntryDto> {
 
 // Join the waitlist for one doctor on one clinic-local day. Only allowed when
 // the doctor works that day and every upcoming slot is taken: if a slot is
-// free, the patient should simply book it.
+// free, the patient should book it.
 export async function joinWaitlist(
   db: DB,
   patientId: string,
@@ -75,7 +64,7 @@ export async function joinWaitlist(
     JOIN clinics c ON c.id = d.clinic_id
     LEFT JOIN slots s ON s.doctor_id = d.id
       AND s.starts_at > now()
-      -- The slot's calendar day in the CLINIC's timezone, not UTC.
+      -- The slot's calendar day in the clinic's timezone, not UTC.
       AND (s.starts_at AT TIME ZONE c.timezone)::date = ${date}::date
     WHERE d.id = ${doctorId}
     GROUP BY d.id
@@ -115,7 +104,7 @@ export type PromoteResult =
 
 // A slot was freed: offer it to the first patient waiting for that doctor and
 // day. Called by the waitlist worker. Safe to run twice for the same slot:
-// the second run finds the slot held (by the offer) and does nothing.
+// The second run finds the slot held (by the offer) and does nothing.
 export async function promoteWaitlist(db: DB, slotId: string): Promise<PromoteResult> {
   return db.transaction().execute(async (trx) => {
     // 1. Lock the slot row, so two promotions for the same slot (or a
@@ -123,7 +112,7 @@ export async function promoteWaitlist(db: DB, slotId: string): Promise<PromoteRe
     const locked = await sql`SELECT id FROM slots WHERE id = ${slotId} FOR UPDATE`.execute(trx);
     if (!locked.rows.length) return { offered: false, reason: 'slot_unavailable' } as const;
 
-    // 2. Read its state in a NEW statement (fresh snapshot after the wait).
+    // 2. Read its state in a new statement (fresh snapshot after the wait).
     const { rows } = await sql<{ doctorId: string; localDate: string; bookable: boolean }>`
       SELECT s.doctor_id AS "doctorId",
              (s.starts_at AT TIME ZONE c.timezone)::date::text AS "localDate",
@@ -136,7 +125,7 @@ export async function promoteWaitlist(db: DB, slotId: string): Promise<PromoteRe
     const slot = rows[0]!;
     if (!slot.bookable) return { offered: false, reason: 'slot_unavailable' } as const;
 
-    // 3. First come, first served. SKIP LOCKED: if another promotion (for a
+    // 3. First come, first served. SKIP locked: if another promotion (for a
     //    different slot on the same day) is offering to this patient right
     //    now, skip them and take the next person, instead of waiting.
     const next = await sql<{ id: string; patientId: string }>`
@@ -169,7 +158,7 @@ export async function promoteWaitlist(db: DB, slotId: string): Promise<PromoteRe
 // appointment, in the same transaction that closes the offer.
 export async function acceptOffer(db: DB, entryId: string, patientId: string) {
   const { appointmentId, slotId } = await db.transaction().execute(async (trx) => {
-    // Lock MY entry. Another patient's entry id isn't found (404), so an
+    // Lock my entry. Another patient's entry id isn't found (404), so an
     // offer can only ever be accepted by the patient it was made to.
     const { rows } = await sql<{
       status: string;

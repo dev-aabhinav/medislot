@@ -4,7 +4,7 @@ import type { DB } from '../../db/database.ts';
 //
 // "Claiming" a slot = putting a 5-minute hold on it. This is the contested
 // moment: hundreds of patients may click the same slot at once, and exactly
-// one must win. The four strategies differ ONLY in how they decide the winner.
+// one must win. The four strategies differ only in how they decide the winner.
 
 export type ClaimInput = { slotId: string; patientId: string };
 

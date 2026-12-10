@@ -2,23 +2,10 @@ import { createHash } from 'node:crypto';
 import type { Redis } from 'ioredis';
 import { withTimeout } from '../lib/with-timeout.ts';
 
-// A short-lived cache for doctor SEARCH results (GET /api/doctors).
-//
-// Why (M7 mixed load test): with bookings happening every second, the doctor
-// search was 47% of all Postgres time (one LATERAL query per page view, each
-// finding every doctor's next free slot). Postgres was the bottleneck.
-//
-// Clinic analogy: a printed "next free appointment per doctor" sheet at the
-// door, reprinted every few seconds. The receptionist doesn't redo it for
-// every visitor who glances at it.
-//
-// Why TTL only, no invalidation: the result mixes every doctor's slots, so
-// ANY booking anywhere would wipe it, which under load means always. Instead
-// it may be a few seconds old. That is safe: it's a hint for browsing.
-// Holding a slot always checks Postgres (same rule as the availability
-// cache: cache reads, never decisions).
-//
-// Fails open like the availability cache: Redis slow/down → query Postgres.
+// Short TTL cache for GET /api/doctors. In the mixed k6 run this query was
+// 47% of Postgres time. No invalidation: results span every doctor, so any
+// booking would clear it. A few seconds of staleness is fine because holding
+// a slot re-checks Postgres. Fails open if Redis is slow or down.
 
 export type SearchCache = {
   getOrLoad<T>(

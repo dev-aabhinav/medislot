@@ -20,22 +20,9 @@ import { requireRole } from '../middleware/auth.ts';
 import { localDayEnd, localDayStart } from '../services/availability.ts';
 import { rebuildFutureSlots } from '../services/slots.ts';
 
-// Clinic admin API (clinic admins only):
-//   GET  /api/admin/clinic                          the clinic this admin manages
-//   PATCH /api/admin/clinic                         edit name, city, address
-//   GET  /api/admin/doctors                         this clinic's doctors
-//   POST /api/admin/doctors                         create a doctor account
-//   PATCH /api/admin/doctors/:id                    edit specialty, fee, slot length, bio
-//   GET  /api/admin/bookings?date=                  every appointment in the clinic that day
-//   GET  /api/admin/failed-jobs                     jobs that used up all retries
-//   POST /api/admin/failed-jobs/:queue/:id/retry    try one again
-//   GET  /api/admin/cache-stats                     availability cache hits/misses (this server)
-// Every query is scoped to the admin's OWN clinic (looked up from their
-// account), so an admin can never read or edit another clinic's data by
-// guessing ids.
-//
-// Failed jobs are system-wide, not per clinic: in this demo every admin is
-// also the operator. A real deployment would give this to an ops role.
+// Clinic admin routes (clinic, doctors, bookings, failed jobs, cache stats;
+// see docs/API.md). Everything is scoped to the admin's own clinic. Failed
+// jobs are global since every demo admin is also the operator.
 
 const retryParams = z.object({
   queue: z.enum(Object.values(QUEUES) as [QueueName, ...QueueName[]]),
@@ -96,7 +83,7 @@ export function adminRouter(deps: {
     res.json({ doctors: await listDoctors(await myClinicId(res.locals.user!.id)) });
   });
 
-  // Create a doctor account in MY clinic. The doctor then sets their own
+  // Create a doctor account in my clinic. The doctor then sets their own
   // weekly schedule; until then they have no slots.
   router.post('/doctors', async (req, res) => {
     const input = parseInput(createDoctorSchema, req.body);
@@ -150,7 +137,7 @@ export function adminRouter(deps: {
           consultation_fee_paise: input.consultationFeePaise,
           slot_duration_minutes: input.slotDurationMinutes,
         })
-        // clinic_id = mine: another clinic's doctor id simply isn't found.
+        // clinic_id = mine: another clinic's doctor id isn't found.
         .where('id', '=', id)
         .where('clinic_id', '=', clinicId)
         .executeTakeFirst();

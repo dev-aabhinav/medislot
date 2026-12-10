@@ -4,7 +4,7 @@ import { generateSlots, isoDate } from '../services/slots.ts';
 
 // CLI: `npm run slots:generate`. Tops up slots for every doctor for the next
 // SLOT_HORIZON_DAYS days. Safe to run any number of times (existing slots are
-// skipped). In M4 the worker runs the same function every night.
+// skipped). The worker runs the same function every night.
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {

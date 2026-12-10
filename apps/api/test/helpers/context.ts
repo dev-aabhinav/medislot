@@ -18,7 +18,7 @@ export function useTestContext() {
   const redis = createRedis(redisUrl());
   const db = createDatabase(pool);
   const sessions = createSessionStore(redis);
-  // Records which jobs WOULD be queued, so booking tests can check them
+  // Records which jobs would be queued, so booking tests can check them
   // without running a worker. Job handlers are tested on their own.
   const jobs = createRecordingProducer();
   const app = createApp({

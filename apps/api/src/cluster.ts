@@ -2,26 +2,10 @@ import cluster from 'node:cluster';
 import { availableParallelism } from 'node:os';
 import { runShutdownHooks } from './lib/shutdown-hooks.ts';
 
-// Production entry point: runs the API on several CPU cores.
-//
-// Why (M7 load test): Node runs our JavaScript on ONE thread. At ~2,000
-// browsing requests/s the single API process sat at ~90-100% of one core,
-// and requests that needed Postgres queued behind it for ~420 ms (median),
-// while the machine still had cores and Postgres had headroom. A bigger
-// connection pool made it worse. Two processes fixed it (see
-// bench/results/2026-12-10-k6-*.md).
-//
-// Clinic analogy: one receptionist was the bottleneck, not the register. We
-// open more windows at the same desk; they all share the same register
-// (Postgres) and whiteboard (Redis), so nothing about correctness changes.
-//
-// How: node:cluster forks WEB_CONCURRENCY copies of server.ts. The primary
-// process only supervises; the operating system hands each new connection on
-// port 4000 to one of the workers.
-//
-// WEB_CONCURRENCY: number of API processes. Default 1 (no cluster): small
-// hosting plans have less than one CPU, where extra processes only add memory.
-// "auto" = one per CPU core.
+// Runs WEB_CONCURRENCY copies of server.ts with node:cluster (default 1,
+// "auto" = one per core). One process topped out at one core around 2,000
+// req/s in the k6 runs; a bigger pool didn't help, a second process did.
+// The primary only supervises.
 
 const raw = process.env.WEB_CONCURRENCY ?? '1';
 const count = raw === 'auto' ? availableParallelism() : Number(raw);
@@ -68,7 +52,7 @@ if (count === 1 || !cluster.isPrimary) {
     const check = setInterval(() => {
       if (Object.keys(cluster.workers ?? {}).length === 0) {
         clearInterval(check);
-        // Then anything else in this process (the in-process worker, M8).
+        // Then anything else in this process (the in-process worker).
         void runShutdownHooks().then(() => process.exit(0));
       }
     }, 100);

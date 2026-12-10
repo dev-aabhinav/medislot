@@ -14,22 +14,12 @@ import { createDatabase } from '../db/database.ts';
 import { migrate, MIGRATIONS_DIR } from '../db/migrate.ts';
 import { seed } from '../db/seed.ts';
 
-// Availability cache benchmark: the same HTTP read load against the real API
-// server, with the cache OFF (every read hits Postgres) and ON.
+// npm run bench:availability -- --seconds 10 --concurrency 32 --rounds 3 --writes 20
 //
-//   npm run bench:availability -- --seconds 10 --concurrency 32 --rounds 3 --writes 20
-//
-// - The API runs as a separate child process (node src/server.ts), so the
-//   load generator doesn't share its event loop.
-// - Separate `<db>_bench` database, seeded with the fake demo data. The
-//   requests are LOAD-TEST TRAFFIC from this script, not real users.
-// - Load: `concurrency` clients in a loop, each GET /api/doctors/:id/availability
-//   for a random (doctor, day) among 8 doctors x 7 days (56 distinct keys).
-// - "read-only": reads only. "mixed": while reading, `writes` holds per second
-//   are placed directly in the DB and the cache is invalidated exactly as the
-//   API does, so the hit rate reflects real invalidation churn.
-// - Every run starts with a cold cache and no holds. Warm-up 3s not recorded.
-//   Cache off/on are interleaved per round. Raw numbers go to bench/results/.
+// Same read load against a real API child process, cache off vs on,
+// interleaved per round, on a separate <db>_bench database (load-test traffic).
+// 56 (doctor, day) keys; --writes adds holds + invalidation like the API.
+// Cold cache per run, 3 s warm-up not counted. Raw output in bench/results/.
 
 function arg(name: string, fallback: string): string {
   const i = process.argv.indexOf(`--${name}`);
@@ -82,7 +72,7 @@ async function startServer(cache: 'on' | 'off'): Promise<ChildProcess> {
       const res = await fetch(`http://localhost:${port}/api/health/ready`);
       if (res.ok) return child;
     } catch {
-      // not listening yet
+      // Not listening yet
     }
     await new Promise((r) => setTimeout(r, 100));
   }

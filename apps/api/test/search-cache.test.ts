@@ -10,7 +10,7 @@ import { createDependencyChecks } from '../src/lib/dependencies.ts';
 import { createNoRateLimiter, NO_RATE_LIMITS } from '../src/middleware/rate-limit.ts';
 import { useTestContext } from './helpers/context.ts';
 
-// M7: the short-lived doctor-search cache. TTL only (no invalidation), so the
+// The short-lived doctor-search cache. TTL only (no invalidation), so the
 // tests check: same filters → one Postgres query, expiry, and failing open.
 
 const ctx = useTestContext();

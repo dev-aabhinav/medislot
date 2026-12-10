@@ -5,22 +5,12 @@ import { idempotencyKeySchema } from '@medislot/shared';
 import type { DB } from '../db/database.ts';
 import { HttpError } from '../lib/errors.ts';
 
-// Idempotency keys: makes a retried request safe.
-//
-// Clinic analogy: you phone to book, the line drops, you call back. You give
-// the same reference number as before; the receptionist looks it up and reads
-// you the SAME answer ("you're booked for 10:15"), instead of booking twice.
-//
-// The client sends `Idempotency-Key: <random string>` once per user action and
-// reuses it on every retry of that action.
-//
-//   first time        → INSERT (user, key, hash) succeeds → run the route,
-//                       save its status + JSON body on the row, then send it
-//   key seen, done    → replay the saved status + body (header Idempotent-Replayed: true)
-//   key seen, running → 409 REQUEST_IN_PROGRESS (e.g. a double-click)
-//   key seen, different request body → 422: a key can't be reused for something else
-//
-// Must run AFTER requireAuth: keys are stored per user.
+// Idempotency-Key handling (one key per user action, reused on retries):
+//   new key            -> run the route, store status + body
+//   seen, finished     -> replay it (Idempotent-Replayed: true)
+//   seen, still running -> 409 REQUEST_IN_PROGRESS
+//   seen, other body   -> 422
+// Keys are per user, so this goes after requireAuth.
 
 export function idempotent(deps: { db: DB }): RequestHandler {
   return async (req, res, next) => {
@@ -39,7 +29,7 @@ export function idempotent(deps: { db: DB }): RequestHandler {
       .update(`${req.method} ${req.originalUrl} ${JSON.stringify(req.body ?? null)}`)
       .digest('hex');
 
-    // ON CONFLICT DO NOTHING + RETURNING: returns a row only if WE inserted it.
+    // ON CONFLICT DO NOTHING + RETURNING: returns a row only if we inserted it.
     // The primary key (user_id, key) makes this atomic: two identical requests
     // arriving together can't both "win".
     const inserted = await sql`
@@ -75,7 +65,7 @@ export function idempotent(deps: { db: DB }): RequestHandler {
       return;
     }
 
-    // We own the key. Wrap res.json so the response is saved BEFORE it is
+    // We own the key. Wrap res.json so the response is saved before it is
     // sent: if we sent first and crashed before saving, a retry would run the
     // booking again.
     const send = res.json.bind(res);

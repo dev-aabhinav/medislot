@@ -9,16 +9,9 @@ import { expireOffer, offerDetails, promoteWaitlist } from '../waitlist/service.
 import type { JobProducer } from './producer.ts';
 import type { ReminderKind } from './queues.ts';
 
-// What each job DOES. These are plain async functions that take their
-// dependencies as an argument, so tests call them directly against the test
-// database, with no Redis or worker involved. processors.ts connects them to
-// BullMQ.
-//
-// Every handler is written to be safe to run more than once (idempotent),
-// because BullMQ guarantees "at least once", not "exactly once": a worker can
-// crash after doing the work but before telling Redis it finished, and the
-// job then runs again. So each handler first re-reads the current state and
-// does nothing if the work is already done.
+// Job handlers as plain functions (tests call them directly; processors.ts
+// wires them to BullMQ). BullMQ is at-least-once, so every handler re-reads
+// state first and does nothing if the work is already done.
 
 export type JobDeps = {
   db: DB;
@@ -51,7 +44,7 @@ export async function expireHold(deps: JobDeps, holdId: string) {
     const freed = await freeSlotIfUnused(trx, hold.slotId);
     return { status: 'released' as const, freedSlotId: freed ? hold.slotId : null };
   });
-  // Queue follow-up work only AFTER the transaction committed, so the next
+  // Queue follow-up work only after the transaction committed, so the next
   // job never sees the old state.
   if (result.status === 'released' && result.freedSlotId) {
     await deps.cache.invalidateSlots(deps.db, [result.freedSlotId]);
@@ -60,7 +53,7 @@ export async function expireHold(deps: JobDeps, holdId: string) {
   return result;
 }
 
-// Every minute: the safety net. Releases EVERY expired hold and offer, in case
+// Every minute: the safety net. Releases every expired hold and offer, in case
 // their own delayed job was lost (Redis restarted without saving, enqueue
 // failed). Expired offers first, so their waitlist entries are closed properly.
 export async function sweepExpired(deps: JobDeps) {
@@ -101,8 +94,8 @@ export async function sweepExpired(deps: JobDeps) {
 // ---- Reminders --------------------------------------------------------------
 
 // Sends one reminder, if the appointment is still on. A cancelled or
-// rescheduled appointment simply gets no reminder: the job checks the
-// CURRENT state instead of trusting what was true when it was queued.
+// rescheduled appointment gets no reminder: the job checks the
+// current state instead of trusting what was true when it was queued.
 export async function sendReminder(
   deps: JobDeps,
   { appointmentId, kind }: { appointmentId: string; kind: ReminderKind },

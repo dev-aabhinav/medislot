@@ -2,27 +2,10 @@ import type { Request, RequestHandler, Response } from 'express';
 import type { Redis } from 'ioredis';
 import { withTimeout } from '../lib/with-timeout.ts';
 
-// Rate limiting: at most `limit` requests per `windowSeconds` for one key
-// (a user, an IP address, an email being logged into).
-//
-// Clinic analogy: the guard at the door: "you've asked 20 times this minute,
-// please wait". Protects the desk from one person (or a script) hogging it,
-// and stops password guessing on the login form.
-//
-// Algorithm: SLIDING WINDOW LOG, in Redis, as one Lua script.
-//   - Each allowed request adds its timestamp to a sorted set for the key.
-//   - Timestamps older than the window are removed first.
-//   - If the set already holds `limit` entries → refuse, and tell the client
-//     when the oldest entry leaves the window (Retry-After).
-// Why not a fixed window ("20 per calendar minute")? A client could send 20
-// at 12:00:59 and 20 more at 12:01:00: 40 in two seconds. The sliding window
-// always looks at the LAST 60 seconds. Memory is one entry per request, fine
-// for small limits like ours.
-//
-// Why Lua? Redis runs a script ATOMICALLY: no other command runs in between,
-// so two simultaneous requests can't both see "19" and both be let in (the
-// same check-then-act race as double booking, solved the same way: make the
-// check and the write one indivisible step). It also costs one round trip.
+// Sliding-window-log rate limiter in Redis: a sorted set of timestamps per
+// key, trimmed to the window, refused once it holds `limit` entries. Avoids
+// the fixed-window burst at the boundary. It's a Lua script so the check and
+// the insert are atomic (two requests can't both see 19 of 20).
 const SLIDING_WINDOW = `
 local key = KEYS[1]
 local now = tonumber(ARGV[1])
@@ -64,7 +47,7 @@ export const DEFAULT_RATE_LIMITS: RateLimits = {
   bookingPerUser: { limit: 30, windowSeconds: 60 },
   // Concurrency Lab runs (each one is up to 500 x 4 claims).
   labPerUser: { limit: 10, windowSeconds: 60 },
-  // The demo's reset button: once per 10 minutes for the WHOLE site (M9).
+  // The demo's reset button: once per 10 minutes for the whole site.
   demoReset: { limit: 1, windowSeconds: 10 * 60 },
 };
 
@@ -116,7 +99,7 @@ export function createRateLimiter(
           retryAfterMs: Math.max(0, retryAfterMs),
         };
       } catch (err) {
-        // FAIL OPEN: if Redis is down we let requests through rather than lock
+        // Fail open: if Redis is down we let requests through rather than lock
         // every patient out. Trade-off: no brute-force protection during an
         // outage. (A bank would fail closed; see docs/adr/0018.)
         log(`[rate-limit] skipped: ${(err as Error).message}`);
@@ -137,7 +120,7 @@ export function createNoRateLimiter(): RateLimiter {
 }
 
 // Express middleware: `keys` turns a request into one or more limiter keys;
-// the request is refused if ANY of them is over its limit.
+// the request is refused if any of them is over its limit.
 export function rateLimit(
   limiter: RateLimiter,
   name: string,

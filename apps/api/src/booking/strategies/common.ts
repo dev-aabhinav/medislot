@@ -3,7 +3,7 @@ import { HOLD_MINUTES } from '@medislot/shared';
 import type { DB } from '../../db/database.ts';
 
 // Building blocks shared by all four strategies. Times always come from the
-// DATABASE clock (now()), never the app server's, so several API servers with
+// database clock (now()), never the app server's, so several API servers with
 // slightly different clocks still agree on whether a hold has expired.
 
 export type SlotState = {
@@ -16,7 +16,7 @@ export type SlotState = {
 };
 
 // Reads everything needed to decide if a slot can be claimed. Never locks:
-// locking is done in a separate statement first (see pessimistic.ts for why).
+// Locking is done in a separate statement first (see pessimistic.ts for why).
 export async function readSlot(db: DB, slotId: string): Promise<SlotState | null> {
   const { rows } = await sql<SlotState>`
     SELECT s.id, s.status, s.version,
@@ -33,7 +33,7 @@ export async function readSlot(db: DB, slotId: string): Promise<SlotState | null
 }
 
 // 'held' with an EXPIRED hold counts as free: the sticky note ran out, even if
-// nobody has peeled it off yet (that cleanup is a job in M4).
+// nobody has peeled it off yet (that cleanup is a job).
 export function isClaimable(s: SlotState): boolean {
   return (
     s.isFuture &&

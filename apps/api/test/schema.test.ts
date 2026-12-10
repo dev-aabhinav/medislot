@@ -3,7 +3,7 @@ import type { DB } from '../src/db/database.ts';
 import { useTestContext } from './helpers/context.ts';
 
 // These tests talk to Postgres directly, bypassing the API, to prove the
-// DATABASE enforces the rules even if application code had a bug.
+// database enforces the rules even if application code had a bug.
 
 const ctx = useTestContext();
 

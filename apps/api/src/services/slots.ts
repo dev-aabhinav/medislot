@@ -2,17 +2,8 @@ import { sql } from 'kysely';
 import type { Kysely } from 'kysely';
 import type { Database } from '../db/types.ts';
 
-// Slot generation: turns weekly rules ("Mondays 09:00-13:00, 15-minute slots")
-// into concrete bookable rows in `slots` ("2030-01-07 03:30Z to 03:45Z").
-//
-// Clinic analogy: every evening the receptionist looks at each doctor's weekly
-// timetable and the leave notices, and draws the chairs for the coming days
-// in the register.
-//
-// The whole thing is ONE SQL statement, so Postgres does the timezone work:
-//   (local_date + local_time) AT TIME ZONE 'Asia/Kolkata'
-// turns a clinic-local wall-clock time into a real UTC instant, using the
-// timezone database built into Postgres (it knows every DST rule).
+// Turns weekly rules into slot rows with one INSERT ... SELECT. Clinic-local
+// times become UTC via AT TIME ZONE, so Postgres handles DST.
 
 // Accepts the main connection or a transaction.
 type Executor = Kysely<Database>;
@@ -25,10 +16,10 @@ export type GenerateSlotsOptions = {
   doctorId?: string;
 };
 
-// Returns how many NEW slots were inserted. Safe to run any number of times:
+// Returns how many new slots were inserted. Safe to run any number of times:
 // slots that already exist (or would overlap an existing one) are skipped by
 // ON CONFLICT DO NOTHING, which also respects the slots_no_overlap
-// exclusion constraint. That makes the daily job (M4) idempotent.
+// exclusion constraint. That makes the daily job idempotent.
 export async function generateSlots(db: Executor, opts: GenerateSlotsOptions): Promise<number> {
   const result = await sql`
     INSERT INTO slots (doctor_id, starts_at, ends_at)
@@ -46,8 +37,8 @@ export async function generateSlots(db: Executor, opts: GenerateSlotsOptions): P
     JOIN weekly_schedules w
       ON w.doctor_id = d.id AND w.day_of_week = extract(dow FROM day.local_day)
     -- Cut each block into back-to-back slots. Start and end are converted to
-    -- UTC FIRST, then stepped in real minutes, so a DST jump is handled
-    -- correctly (a block that loses an hour simply has fewer slots).
+    -- UTC first, then stepped in real minutes, so a DST jump is handled
+    -- correctly (a block that loses an hour has fewer slots).
     CROSS JOIN LATERAL generate_series(
       (day.local_day::date + w.start_time) AT TIME ZONE c.timezone,
       ((day.local_day::date + w.end_time) AT TIME ZONE c.timezone) - d.duration,
@@ -74,19 +65,11 @@ export function isoDate(offsetDays = 0, now = new Date()): string {
   return d.toISOString().slice(0, 10);
 }
 
-// Called after a doctor changes their weekly schedule, leave or slot length.
-// Must run inside a transaction (the caller passes `trx`).
-//
-// 1. Lock the doctor's row, so two simultaneous schedule edits for the same
-//    doctor run one after the other instead of interleaving.
-// 2. Delete future slots that nobody is using: still 'available', no active
-//    hold, and no appointment row at all (appointments keep their slot via a
-//    RESTRICT foreign key, even cancelled ones, for history).
-// 3. Generate again from the new rules. Slots that are booked or held stay
-//    where they are; new slots that would overlap them are skipped.
-//
-// Returns how many future appointments fall outside the new availability,
-// so the doctor can be told (they are NOT cancelled automatically).
+// After a schedule, leave or slot-length change (inside the caller's
+// transaction): lock the doctor row so edits don't interleave, delete unused
+// future slots, regenerate. Held/booked slots stay and overlapping new ones
+// are skipped. Returns appointments now outside working hours; they are not
+// cancelled automatically.
 export async function rebuildFutureSlots(
   trx: Executor,
   doctorId: string,
@@ -122,7 +105,7 @@ export async function rebuildFutureSlots(
       AND a.status = 'booked'
       AND s.starts_at > now()
       AND (
-        -- inside a leave period...
+        -- Inside a leave period...
         EXISTS (
           SELECT 1 FROM schedule_exceptions e
           WHERE e.doctor_id = a.doctor_id

@@ -3,21 +3,9 @@ import { createDatabase } from '../db/database.ts';
 import { createDbPool, createRedis } from '../lib/dependencies.ts';
 import { resetDemo } from '../services/demo-reset.ts';
 
-// CLI: `npm run demo:reset` (M8). Puts the PUBLIC DEMO back to its starting
-// state: wipes every user, booking and clinic, reloads the fake demo data,
-// and empties the availability cache so nobody sees yesterday's slots.
-// Runs every night from GitHub Actions (.github/workflows/demo-reset.yml);
-// the demo's "Reset demo data" button does the same (services/demo-reset.ts).
-//
-// Why: the demo is open to anyone. Resetting daily means junk sign-ups and
-// bookings never pile up, and anything a visitor typed is gone within a day.
-//
-// Clinic analogy: the cleaner who wipes the whiteboard and puts the
-// appointment book back to page one every night.
-//
-// Safety: it destroys data, so it refuses to run unless you type the exact
-// confirmation phrase. It never touches the job queues: a queued job for a
-// booking that no longer exists re-reads Postgres, finds nothing, and does nothing.
+// npm run demo:reset - wipe the demo and reload the fake data. Run nightly by
+// .github/workflows/demo-reset.yml. Needs DEMO_RESET_CONFIRM because it
+// deletes everything. Queued jobs are left alone; they find nothing and skip.
 
 const CONFIRM = 'reset-demo-data';
 if (process.env.DEMO_RESET_CONFIRM !== CONFIRM) {

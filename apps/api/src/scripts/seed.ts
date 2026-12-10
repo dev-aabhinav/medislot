@@ -2,7 +2,7 @@ import pg from 'pg';
 import { createDatabase } from '../db/database.ts';
 import { seed } from '../db/seed.ts';
 
-// CLI: `npm run db:seed`. WIPES all data and loads the fake demo data.
+// CLI: `npm run db:seed`. wipes all data and loads the fake demo data.
 // Refuses to run against production unless ALLOW_SEED=true is set on purpose
 // (the nightly demo reset, scripts/demo-reset.ts, uses the same seed function).
 

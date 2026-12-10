@@ -123,9 +123,9 @@ describe('daylight saving time (clinic in America/New_York)', () => {
     });
     await generateSlots(ctx.db, { from: '2030-11-03', to: '2030-11-03' });
     // Local 01:00 happens twice (EDT, then EST). Postgres resolves an ambiguous
-    // local time to the offset in force AFTER the change (EST), so the block
+    // local time to the offset in force after the change (EST), so the block
     // starts at 01:00 EST = 06:00Z. Result: 3 slots, never overlapping; the
-    // first (EDT) 01:00 hour is simply not offered. A safe, documented edge.
+    // first (EDT) 01:00 hour is not offered. A safe, documented edge.
     expect(await slotTimes(ctx.db, doctorId)).toEqual([
       '2030-11-03T06:00:00.000Z',
       '2030-11-03T07:00:00.000Z',

@@ -3,13 +3,9 @@ import type { DependencyStatus, ReadinessResponse } from '@medislot/shared';
 import type { DependencyCheck, DependencyChecks } from '../lib/dependencies.ts';
 import { withTimeout } from '../lib/with-timeout.ts';
 
-// Two different questions, two endpoints (the Kubernetes/Render convention):
-//
-//   /live  - "Is the process running?"  Never touches the database. If this
-//            fails, the platform should RESTART the API.
-//   /ready - "Can it serve real traffic?" Checks Postgres and Redis. If this
-//            fails, the platform should STOP SENDING traffic, but not restart:
-//            restarting the API does not fix a database that is down.
+// /live: process is up, no dependencies (failing = restart it).
+// /ready: Postgres and Redis reachable (failing = stop routing traffic; a
+// restart won't fix a down database).
 
 const CHECK_TIMEOUT_MS = 1_000;
 
@@ -23,7 +19,7 @@ async function probe(check: DependencyCheck): Promise<DependencyStatus> {
 }
 
 // Which commit is running. Render sets RENDER_GIT_COMMIT; the deploy job in
-// CI polls /live until it sees the commit it just shipped (M8).
+// CI polls /live until it sees the commit it just shipped.
 const COMMIT = process.env.RENDER_GIT_COMMIT ?? process.env.GIT_COMMIT ?? 'dev';
 
 export function healthRouter(checks: DependencyChecks): Router {

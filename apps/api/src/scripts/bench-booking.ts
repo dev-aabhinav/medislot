@@ -11,19 +11,11 @@ import { migrate, MIGRATIONS_DIR } from '../db/migrate.ts';
 import { strategies } from '../booking/strategies/index.ts';
 import type { ClaimResult } from '../booking/strategies/index.ts';
 
-// Booking-storm benchmark: N simulated patients try to hold the SAME slot at
-// the same moment, for each of the four strategies.
+// npm run bench:booking -- --requests 100,500 --rounds 5 --pool 20
 //
-//   npm run bench:booking -- --requests 100,500 --rounds 5 --pool 20
-//
-// - Runs against a separate `<db>_bench` database (created and migrated here),
-//   never your dev data.
-// - All simulated patients are labelled load-test users (loadtest.N@example.com).
-// - Calls the strategy functions directly (DB level, no HTTP), so it measures
-//   the locking strategies themselves. HTTP-level load tests come in M7 (k6).
-// - Strategies are interleaved round by round so background noise affects all
-//   of them roughly equally.
-// - Writes raw JSON to bench/results/. Nothing is summarised by hand.
+// N load-test patients claim one slot at once, per strategy, calling the
+// strategies directly (no HTTP). Separate <db>_bench database, strategies
+// interleaved per round, raw JSON to bench/results/.
 
 function arg(name: string, fallback: string): string {
   const i = process.argv.indexOf(`--${name}`);

@@ -9,20 +9,9 @@ import {
   releaseExpiredHolds,
 } from './common.ts';
 
-// Strategy 4: SERIALIZABLE TRANSACTIONS WITH RETRIES.
-//
-// Clinic analogy: everyone works on their own photocopy of the register. When
-// you hand yours back, the head receptionist checks whether the result is
-// something that could have happened if people had gone one at a time. If not,
-// your copy is torn up and you start again with a fresh photocopy.
-//
-// The code reads and writes with NO locks and NO version checks, exactly like
-// naive code. Postgres's SERIALIZABLE isolation (SSI) watches for dangerous
-// read/write patterns between concurrent transactions and aborts one of them
-// with error 40001 (serialization_failure). We retry the whole transaction;
-// on the retry we read the new state and see the slot is taken.
-// Trade-off: correctness without thinking about locks, paid for with aborted
-// work and retries under contention.
+// Strategy 4: plain reads and writes under SERIALIZABLE. Postgres (SSI)
+// aborts one of two conflicting transactions with 40001 and we retry; the
+// retry sees the slot is taken. Simple code, but contention costs aborted work.
 
 const MAX_ATTEMPTS = 5;
 

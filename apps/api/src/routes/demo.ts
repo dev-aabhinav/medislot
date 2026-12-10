@@ -7,15 +7,9 @@ import type { RateLimiter, RateLimits } from '../middleware/rate-limit.ts';
 import { SESSION_COOKIE } from '../middleware/auth.ts';
 import { resetDemo } from '../services/demo-reset.ts';
 
-// The public demo's "Reset demo data" button (M9).
-//
-//   GET  /api/demo        -> { resetEnabled }   (the footer asks before showing the button)
-//   POST /api/demo/reset  -> wipe and reload the fake demo data
-//
-// Only exists when DEMO_RESET_BUTTON=on (render.yaml). Anyone may press it:
-// it's a demo with public passwords, and the data is fake. The guard is a
-// GLOBAL rate limit (once per 10 minutes for the whole site), so a visitor
-// can't keep wiping the demo while someone else is using it.
+// GET /api/demo and POST /api/demo/reset (only with DEMO_RESET_BUTTON=on).
+// No login, since the demo passwords are public anyway; instead one reset per
+// 10 minutes for the whole site.
 
 export function demoRouter(deps: {
   db: DB;

@@ -12,7 +12,7 @@ import { localDayEnd, localDayStart } from '../services/availability.ts';
 import { rebuildFutureSlots } from '../services/slots.ts';
 
 // Everything a doctor manages about their own availability.
-// All routes act on the LOGGED-IN doctor; no doctor id is ever taken from
+// All routes act on the logged-IN doctor; no doctor id is ever taken from
 // the URL, so one doctor can't edit another's schedule.
 
 export type DoctorRouteDeps = { db: DB; slotHorizonDays: number; cache: AvailabilityCache };
@@ -58,7 +58,7 @@ export function doctorRouter(deps: DoctorRouteDeps): Router {
   });
 
   // GET /api/doctor/appointments?date=YYYY-MM-DD: my day, in clinic-local
-  // terms (M6 doctor dashboard). Cancelled ones are included and marked, so
+  // terms. Cancelled ones are included and marked, so
   // the doctor sees why a gap appeared.
   router.get('/appointments', async (req, res) => {
     const { date } = parseInput(dayQuerySchema, req.query);
@@ -99,7 +99,7 @@ export function doctorRouter(deps: DoctorRouteDeps): Router {
     res.json({ blocks });
   });
 
-  // Replaces the WHOLE weekly schedule (PUT = "here is the new full version").
+  // Replaces the whole weekly schedule (PUT = "here is the new full version").
   // Simpler and safer than patching individual blocks: the result is exactly
   // what the doctor sees on screen.
   router.put('/schedule', async (req, res) => {

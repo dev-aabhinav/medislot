@@ -21,7 +21,7 @@ const env = loadEnv();
 const pool = createDbPool(env.databaseUrl, env.dbPoolMax);
 const redis = createRedis(env.redisUrl);
 const db = createDatabase(pool);
-// The API only ADDS jobs; the worker process (apps/worker) runs them.
+// The API only adds jobs; the worker process (apps/worker) runs them.
 const queues = createQueues(redis);
 const jobs = createJobProducer(queues);
 

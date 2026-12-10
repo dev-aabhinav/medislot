@@ -1,7 +1,7 @@
 // Email behind a tiny interface, so the rest of the code never knows which
 // provider sends it. Locally and in CI that's Mailpit, a free "test inbox"
 // that catches every email (http://localhost:8025) and delivers none. A real
-// provider for the live demo is chosen in M8 (free tier, after asking).
+// provider for the live demo is chosen (free tier, after asking).
 
 export type EmailMessage = { to: string; subject: string; text: string };
 

@@ -15,7 +15,7 @@ import { createMockSmsSender } from '../src/notifications/sms.ts';
 import { useTestContext } from './helpers/context.ts';
 import { api, smallDoctorDay } from './helpers/waitlist-day.ts';
 
-// The availability cache: hits and misses, and that EVERY way a slot can
+// The availability cache: hits and misses, and that every way a slot can
 // change wipes the cached answer, so nobody is shown stale availability.
 
 const ctx = useTestContext();
@@ -187,7 +187,7 @@ describe('the cache-aside race', () => {
     // 3. The slow reader finishes and stores its old answer...
     release();
     await slowRead;
-    // ...under the OLD version, so the next reader misses and loads fresh data.
+    // ...under the old version, so the next reader misses and loads fresh data.
     const next = await c.getOrLoad('doc-1', '2030-01-01', async () => 'NEW data');
     expect(next).toEqual({ value: 'NEW data', hit: false });
   });

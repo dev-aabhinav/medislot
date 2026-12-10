@@ -2,20 +2,10 @@ import { sql } from 'kysely';
 import type { BookingStrategy } from './types.ts';
 import { insertHold, isClaimable, PG, pgCode, readSlot, releaseExpiredHolds } from './common.ts';
 
-// Strategy 2: OPTIMISTIC LOCKING with a version column.
-//
-// Clinic analogy: you note the register page's revision number ("rev 7"),
-// fill in your form, and hand it in saying "only accept this if the page is
-// still rev 7". If someone wrote on the page meanwhile (now rev 8), your form
-// is rejected.
-//
-// "Optimistic" = assume conflicts are RARE, so don't lock while reading.
-// - Read the slot and its version (no lock, no waiting).
-// - UPDATE ... SET version = version + 1 WHERE id = $1 AND version = $read.
-// - 1 row updated → we won. 0 rows → someone changed it first → conflict.
-// Concurrent UPDATEs on the same row still serialise briefly on the row, and
-// Postgres re-checks the WHERE after the first commits, so only one matches.
-// No retry here: losing means someone else holds the slot now.
+// Strategy 2: optimistic locking. Read the version without locking, then
+// UPDATE ... WHERE version = <what we read>. 0 rows updated means someone else
+// got there first. Postgres re-checks the WHERE after a concurrent update
+// commits, so only one of N updates can match. No retry: losing = slot taken.
 
 export const optimistic: BookingStrategy = {
   name: 'optimistic',

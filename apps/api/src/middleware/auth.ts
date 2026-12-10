@@ -23,7 +23,7 @@ export function toPublicUser(u: User): PublicUser {
 }
 
 // Runs on every /api request. If the session cookie is valid, loads the user
-// FROM THE DATABASE (not from the session) and puts it on res.locals.user.
+// FROM the database (not from the session) and puts it on res.locals.user.
 // Reading the DB each time means a role change or deleted account takes
 // effect on the very next request. Never rejects: routes decide if login is needed.
 export function loadUser(deps: { db: DB; sessions: SessionStore }): RequestHandler {

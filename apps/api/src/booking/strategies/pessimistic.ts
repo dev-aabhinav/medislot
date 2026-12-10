@@ -10,39 +10,26 @@ import {
   releaseExpiredHolds,
 } from './common.ts';
 
-// Strategy 1: PESSIMISTIC LOCKING with SELECT ... FOR UPDATE.
-//
-// Clinic analogy: the receptionist covers that line of the register with her
-// hand while writing. Anyone else who wants that line waits until she lifts it,
-// then sees it's taken.
-//
-// "Pessimistic" = assume a conflict WILL happen, so lock first.
-// - Request A locks the slot row. Requests B, C, D... queue on the lock.
-// - A checks, writes the hold, commits (lock released).
-// - B gets the lock, re-reads, sees the active hold → unavailable. And so on.
-// Simple and always correct; cost: requests for a hot slot run one at a time.
+// Strategy 1: SELECT ... FOR UPDATE. Everyone after the first waits on the
+// row lock, then re-reads and sees the hold. Always correct, but requests
+// for a hot slot go through one at a time.
 
 export const pessimistic: BookingStrategy = {
   name: 'pessimistic',
   async claimSlot(db, { slotId, patientId }) {
     try {
       return await db.transaction().execute(async (trx) => {
-        // 1) Take the lock in its OWN statement. Waits here while another
+        // 1) Take the lock in its own statement. Waits here while another
         //    request holds it.
         const locked = await sql`SELECT id FROM slots WHERE id = ${slotId} FOR UPDATE`.execute(trx);
         if (locked.rows.length === 0) {
           return { ok: false as const, reason: 'not_found' as const, attempts: 1 };
         }
 
-        // 2) Read the state in a NEW statement, after the lock is ours.
-        //    Why not in the same statement as FOR UPDATE? In READ COMMITTED,
-        //    when a FOR UPDATE has to wait, Postgres re-reads the LOCKED ROW
-        //    after the other transaction commits, but subqueries in that same
-        //    statement (e.g. "EXISTS an active hold") still use the snapshot
-        //    taken BEFORE waiting. They'd miss the hold the winner just
-        //    inserted. Our first version did exactly that; the unique index
-        //    caught it and the concurrency test failed. A new statement gets a
-        //    fresh snapshot that includes the winner's commit.
+        // 2) Read in a separate statement. Under READ COMMITTED, if FOR UPDATE had
+        //    to wait, the locked row is re-read but subqueries in the same statement
+        //    keep the old snapshot and miss the winner's hold. (The first version did
+        //    this; the unique index caught it in the concurrency test.)
         const slot = await readSlot(trx, slotId);
         if (!slot || !isClaimable(slot)) {
           return { ok: false as const, reason: 'unavailable' as const, attempts: 1 };

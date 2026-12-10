@@ -34,7 +34,7 @@ export function authRouter(deps: AuthRouteDeps): Router {
   };
 
   async function startSession(res: Response, userId: string, oldToken: unknown) {
-    // Session rotation: always issue a NEW token at login and throw away any
+    // Session rotation: always issue a new token at login and throw away any
     // old one. Stops "session fixation" (an attacker planting a known token
     // in your browser before you log in).
     if (typeof oldToken === 'string') await deps.sessions.destroy(oldToken);
@@ -42,13 +42,9 @@ export function authRouter(deps: AuthRouteDeps): Router {
     res.cookie(SESSION_COOKIE, token, cookieOptions);
   }
 
-  // Public signup always creates a PATIENT. Doctor and admin accounts are
-  // created by a clinic admin (M6) or the seed script. The schema doesn't even
-  // read a `role` field, so "role": "clinic_admin" in the body is ignored.
-  // M5 rate limits. Login is limited two ways: per IP address (one attacker
-  // trying many accounts) and per email (many machines guessing one
-  // account's password). req.ip is the client's address; behind a hosting
-  // proxy it needs `trust proxy` (TRUST_PROXY_HOPS) to be the real one.
+  // Signup only ever creates patients; the schema has no role field.
+  // Login is limited per IP and per email. Behind a proxy req.ip needs
+  // TRUST_PROXY_HOPS to be right.
   const loginPerIp = rateLimit(
     deps.rateLimiter,
     'login-ip',

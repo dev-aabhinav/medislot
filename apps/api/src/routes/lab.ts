@@ -10,12 +10,9 @@ import { rateLimit } from '../middleware/rate-limit.ts';
 import type { RateLimiter, RateLimits } from '../middleware/rate-limit.ts';
 import { runLab } from '../lab/service.ts';
 
-// POST /api/lab/runs { slotId, strategy: 'optimistic' | … | 'all', requests }
-// Any logged-in user. The answer is STREAMED as newline-delimited JSON
-// (one event per line), so the page can draw progress while the storm runs:
-//   {"type":"start",…}\n {"type":"progress",…}\n … {"type":"result",…}\n {"type":"done"}\n
-// Errors found before streaming starts (bad input, slot taken) are normal
-// JSON errors; after that they arrive as an {"type":"error"} line.
+// POST /api/lab/runs streams NDJSON (start, progress..., result, done) so the
+// page can show progress. Errors before the stream starts are normal JSON
+// errors; later ones come as an {"type":"error"} line.
 
 export type LabRouteDeps = {
   db: DB;
