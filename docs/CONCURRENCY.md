@@ -132,6 +132,24 @@ median of 5 rounds.
 
 Every one of the 40 recorded storms: exactly one success, zero double bookings.
 
+### Over real HTTP with k6 (M7)
+
+The same storm through the whole API (session lookup, validation, idempotency
+key, strategy), 100 or 500 k6 virtual users firing at the same instant.
+Record: [`bench/results/2026-12-10-k6-load-tests.md`](../bench/results/2026-12-10-k6-load-tests.md).
+
+| Strategy     | N = 100 hold p95 | N = 500 hold median | N = 500 hold p95 | Won / refused (N = 500) |
+| ------------ | ---------------- | ------------------- | ---------------- | ----------------------- |
+| Pessimistic  | 296.6 ms         | 1.49 s              | 1.54 s           | 1 / 499                 |
+| Optimistic   | 217.1 ms         | 603.1 ms            | 890.8 ms         | 1 / 499                 |
+| Constraint   | 216.8 ms         | 732.7 ms            | 892.1 ms         | 1 / 499                 |
+| Serializable | 242.8 ms         | 729.3 ms            | 811.3 ms         | 1 / 499                 |
+
+12 of 12 HTTP storms (including 4 with two API processes): one winner, 0
+unexpected responses, 0 slots taken twice in the database afterwards. Running
+the API as two processes did not speed up a one-slot storm: every request
+still contends for the same row.
+
 ## Failure scenarios
 
 | Scenario                                                | What happens                                                           |

@@ -8,19 +8,18 @@ MediSlot is a doctor appointment booking platform built around one hard rule:
 **Two patients must never receive the same appointment slot, even when hundreds
 of people try to book it at the same moment.**
 
-Status: **M6 – frontend.** Patient, doctor and clinic admin dashboards in
-React, and the **Concurrency Lab**: pick a slot, fire 100–500 simultaneous
-booking attempts, watch them land live and compare four locking strategies,
-with the database checked afterwards for double bookings. Browser tests
-(Playwright) on desktop and phone sizes.
-Built on: Redis caching and rate limits (M5), background jobs with retries,
-reminders and a waitlist (M4), and the booking core with four double-booking
-strategies and idempotency keys (M3).
+Status: **M7 – load testing.** k6 booking storms, browsing and mixed
+workloads; the first bottleneck (one API process on one CPU core) fixed with
+cluster mode, the next (Postgres busy with doctor search) with a 5-second
+search cache. Measured before and after.
+Built on: the React frontend and Concurrency Lab (M6), Redis caching and rate
+limits (M5), background jobs (M4), and the booking core with four
+double-booking strategies and idempotency keys (M3).
 
-|             |                                                                                                                                                                                                                                                                                                                                       |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Live demo   | Not deployed yet                                                                                                                                                                                                                                                                                                                      |
-| Performance | One-slot storm, 500 simultaneous requests: exactly 1 winner in every run; median 76 ms with optimistic locking vs 424 ms with `FOR UPDATE` (DB level). Availability reads with the Redis cache: 1,414 → 4,262 req/s, 99.9% hit rate read-only, 94.9% with writes (same machine). All load-test traffic, [details](docs/BENCHMARKS.md) |
+|             |                                                                                                                                                                                                                                                                                                                                                                               |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Live demo   | Not deployed yet                                                                                                                                                                                                                                                                                                                                                              |
+| Performance | One-slot storm, 500 simultaneous requests over HTTP: exactly 1 winner in every run (12/12, 4 strategies). k6 load tests on one 4-vCPU box found and fixed two bottlenecks: browsing at 2,000 req/s, search median 1.16 s → 1.8 ms (now ~3,000 req/s at p95 41 ms); bookings under mixed load, hold p95 3.89 s → 56.5 ms. All load-test traffic, [details](docs/BENCHMARKS.md) |
 
 ## Features
 
@@ -64,6 +63,7 @@ npm run lint          # ESLint
 npm run format:check  # Prettier
 npm run typecheck     # tsc, every workspace
 npm test              # Vitest, every workspace (needs docker compose up)
+npm run k6 -- /k6/browsing.js   # k6 load tests (Docker), see bench/k6/README.md
 npm run e2e           # Playwright browser tests (needs docker compose up;
                       # first time: cd apps/web && npx playwright install chromium)
 npm run build         # production build of the web app

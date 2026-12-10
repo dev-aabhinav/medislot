@@ -1,6 +1,6 @@
 # MediSlot Architecture
 
-> Status after **M6**: schema with integrity constraints, auth and roles,
+> Status after **M7**: schema with integrity constraints, auth and roles,
 > schedules and timezone-correct slot generation, search, the full booking
 > lifecycle (hold, confirm, cancel, atomic reschedule) with four interchangeable
 > concurrency strategies and idempotency keys, and background jobs (hold
@@ -8,6 +8,7 @@
 > a failed-job list and graceful shutdown, plus a Redis availability cache and
 > rate limits on login, signup and booking. **M6** adds the React frontend:
 > patient, doctor and clinic admin dashboards and the Concurrency Lab.
+> **M7** load-tests it with k6 and adds cluster mode and a search cache.
 
 ## Components
 
@@ -513,6 +514,42 @@ comes from a database count after each storm, not from the app's own tally.
 5174, then clicks through booking, holds seen by a second patient, doctor and
 admin dashboards, a 100-request Lab run, and phone-sized layouts. CI runs it
 as its own job.
+
+## Load testing and scaling (M7)
+
+k6 scripts in `bench/k6/` (booking storm, browsing, mixed); results and the
+full analysis in [`bench/results/2026-12-10-k6-load-tests.md`](../bench/results/2026-12-10-k6-load-tests.md).
+
+**Cluster mode.** `apps/api/src/cluster.ts` is the entry point (Docker CMD,
+`npm start`). With `WEB_CONCURRENCY=N` it forks N copies of `server.ts` that
+share port 4000; the primary only supervises (replaces a crashed process, gives
+up after 5 crashes a minute, forwards SIGTERM so each copy shuts down
+gracefully). Default 1. Why: one Node process runs JavaScript on one core;
+that was the first bottleneck measured.
+
+What changes with several processes, and how it's handled:
+
+| Per-process thing                    | With N processes                                                                      |
+| ------------------------------------ | ------------------------------------------------------------------------------------- |
+| Concurrency Lab "one run per slot"   | Postgres advisory lock on the slot (`pg_try_advisory_lock`), shared by all processes  |
+| DB pool (`DB_POOL_MAX`, default 10)  | N pools: total connections = N × `DB_POOL_MAX` (+ worker); must fit the database plan |
+| Cache hit/miss counters              | per process (already documented in M5)                                                |
+| Sessions, cache, rate limits, queues | already in Redis/Postgres: shared                                                     |
+
+**Search cache.** `GET /api/doctors` answers are kept in Redis for
+`SEARCH_CACHE_TTL` seconds (default 5), key = hash of the normalised filters,
+**no invalidation**. It was 47% of Postgres time under mixed load. Safe because
+search only _shows_ a next free slot; the hold re-checks in Postgres.
+
+```mermaid
+flowchart LR
+    LB["port 4000"] --> W1["API process 1"]
+    LB --> W2["API process 2"]
+    P["cluster primary<br/>(supervises)"] -. fork / restart / SIGTERM .-> W1
+    P -.-> W2
+    W1 & W2 --> PG[("PostgreSQL")]
+    W1 & W2 --> R[("Redis: sessions, caches,<br/>rate limits, queues")]
+```
 
 ## Repository layout
 

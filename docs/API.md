@@ -105,6 +105,10 @@ Query (all optional): `specialty` (case-insensitive exact), `clinicId` (uuid),
 `date` (only doctors with a free slot that local day), `q` (part of the name),
 `limit` (1–50, default 20), `offset` (default 0).
 
+Answers may be up to `SEARCH_CACHE_TTL` seconds old (default 5; header
+`X-Cache: HIT` or `MISS`). The next free slot shown is a hint: holding it
+always checks the database.
+
 ```json
 {
   "doctors": [
