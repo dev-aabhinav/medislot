@@ -4,7 +4,7 @@ import { seed } from '../db/seed.ts';
 
 // CLI: `npm run db:seed`. WIPES all data and loads the fake demo data.
 // Refuses to run against production unless ALLOW_SEED=true is set on purpose
-// (the demo reset button in M8 will use the same seed function).
+// (the nightly demo reset, scripts/demo-reset.ts, uses the same seed function).
 
 if (process.env.NODE_ENV === 'production' && process.env.ALLOW_SEED !== 'true') {
   console.error('Refusing to seed a production database (set ALLOW_SEED=true to override).');

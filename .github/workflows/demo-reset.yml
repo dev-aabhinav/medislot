@@ -1,0 +1,47 @@
+# Nightly reset of the PUBLIC DEMO (M8): wipe everything visitors created and
+# reload the fake demo data. 21:30 UTC = 03:00 in India, the quietest hour.
+# Also runnable by hand: Actions > Demo reset > Run workflow.
+# Note: GitHub pauses scheduled workflows in repos with no activity for 60
+# days; docs/RUNBOOK.md says how to turn it back on.
+name: Demo reset
+
+on:
+  schedule:
+    - cron: '30 21 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  reset:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    env:
+      DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+      REDIS_URL: ${{ secrets.PROD_REDIS_URL }}
+    steps:
+      - name: Skip if production is not set up yet
+        id: ready
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$REDIS_URL" ]; then
+            echo "Production secrets are not set; nothing to reset."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.ready.outputs.go == 'true'
+        uses: actions/checkout@v7
+      - if: steps.ready.outputs.go == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - if: steps.ready.outputs.go == 'true'
+        run: npm ci
+      - if: steps.ready.outputs.go == 'true'
+        run: npm run demo:reset
+        env:
+          DEMO_RESET_CONFIRM: reset-demo-data
