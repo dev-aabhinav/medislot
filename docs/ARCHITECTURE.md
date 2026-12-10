@@ -1,6 +1,6 @@
 # MediSlot Architecture
 
-> Status after **M7**: schema with integrity constraints, auth and roles,
+> Status after **M8**: schema with integrity constraints, auth and roles,
 > schedules and timezone-correct slot generation, search, the full booking
 > lifecycle (hold, confirm, cancel, atomic reschedule) with four interchangeable
 > concurrency strategies and idempotency keys, and background jobs (hold
@@ -9,6 +9,7 @@
 > rate limits on login, signup and booking. **M6** adds the React frontend:
 > patient, doctor and clinic admin dashboards and the Concurrency Lab.
 > **M7** load-tests it with k6 and adds cluster mode and a search cache.
+> **M8** adds the free-plan deployment, CI/CD and a nightly demo reset.
 
 ## Components
 
@@ -551,6 +552,23 @@ flowchart LR
     W1 & W2 --> R[("Redis: sessions, caches,<br/>rate limits, queues")]
 ```
 
+## Deployment (M8)
+
+Details, limits and setup: [DEPLOYMENT.md](DEPLOYMENT.md); incidents: [RUNBOOK.md](RUNBOOK.md); why: ADR 0021.
+
+- **Vercel** serves the built React app and rewrites `/api/*` to Render, so
+  the browser sees one origin (cookie rules from M1 unchanged).
+- **One Render free web service** runs `apps/worker/src/all-in-one.ts`: the
+  API (through `cluster.ts`) plus exactly one BullMQ worker in the primary
+  process. On SIGTERM the API stops taking requests, then awaits shutdown
+  hooks (`apps/api/src/lib/shutdown-hooks.ts`), so the worker finishes its current job.
+- **Neon** (direct connection, session state needed) and **Upstash** (TLS,
+  eviction off). The worker's idle Redis traffic is tuned for Upstash's monthly quota.
+- **CI deploy job** (`.github/workflows/ci.yml`): migrations → Render deploy
+  hook → wait until `/api/health/live` reports the commit → Vercel prebuilt
+  deploy → `scripts/smoke-test.ts` through the public URL.
+- **Nightly demo reset** (`.github/workflows/demo-reset.yml` → `npm run demo:reset`).
+
 ## Repository layout
 
 ```
@@ -559,7 +577,10 @@ apps/worker     BullMQ worker process
 apps/web        React + Vite frontend
 packages/shared Zod schemas + types shared by all apps
 db/migrations   SQL migrations
+bench/k6        k6 load-test scripts (M7)
 bench/results   Raw benchmark records
+scripts/        Deploy helpers run by CI (wait-for-deploy, smoke-test)
+render.yaml     Render Blueprint (API + worker service)
 docs/           Architecture, API, concurrency, benchmarks, ADRs
 ```
 

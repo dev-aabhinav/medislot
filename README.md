@@ -8,18 +8,24 @@ MediSlot is a doctor appointment booking platform built around one hard rule:
 **Two patients must never receive the same appointment slot, even when hundreds
 of people try to book it at the same moment.**
 
-Status: **M7 – load testing.** k6 booking storms, browsing and mixed
-workloads; the first bottleneck (one API process on one CPU core) fixed with
-cluster mode, the next (Postgres busy with doctor search) with a 5-second
-search cache. Measured before and after.
-Built on: the React frontend and Concurrency Lab (M6), Redis caching and rate
+Status: **M8 – deployment, ready for first deploy.** Free-plan setup (Vercel +
+one Render service running API and worker + Neon + Upstash), deploys only from
+CI after every check passes (migrate → API → frontend → smoke test), and a
+nightly demo reset. See [DEPLOYMENT.md](docs/DEPLOYMENT.md) and [RUNBOOK.md](docs/RUNBOOK.md).
+Built on: k6 load testing with two bottlenecks fixed (M7), the React frontend and Concurrency Lab (M6), Redis caching and rate
 limits (M5), background jobs (M4), and the booking core with four
 double-booking strategies and idempotency keys (M3).
 
 |             |                                                                                                                                                                                                                                                                                                                                                                               |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Live demo   | Not deployed yet                                                                                                                                                                                                                                                                                                                                                              |
+| Live demo   | Not deployed yet (setup steps in [DEPLOYMENT.md](docs/DEPLOYMENT.md))                                                                                                                                                                                                                                                                                                         |
 | Performance | One-slot storm, 500 simultaneous requests over HTTP: exactly 1 winner in every run (12/12, 4 strategies). k6 load tests on one 4-vCPU box found and fixed two bottlenecks: browsing at 2,000 req/s, search median 1.16 s → 1.8 ms (now ~3,000 req/s at p95 41 ms); bookings under mixed load, hold p95 3.89 s → 56.5 ms. All load-test traffic, [details](docs/BENCHMARKS.md) |
+
+![MediSlot demo: a patient books a slot, then the Concurrency Lab fires 500 simultaneous requests at one slot](docs/demo.gif)
+
+_Recorded on a local copy with the fake demo data (2026-12-10): patient login,
+search, 5-minute hold, confirm, then the Concurrency Lab with 500 requests and
+all four strategies. Load-test traffic, not real users._
 
 ## Features
 
