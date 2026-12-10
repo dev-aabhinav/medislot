@@ -9,6 +9,7 @@ export default defineConfig({
     // In development, the browser calls /api/... on the Vite server, and Vite
     // forwards it to the API. Same origin for the browser means no CORS setup
     // and cookies just work.
-    proxy: { '/api': 'http://localhost:4000' },
+    // API_PROXY_TARGET lets the e2e tests point at their own API on another port.
+    proxy: { '/api': process.env.API_PROXY_TARGET ?? 'http://localhost:4000' },
   },
 });

@@ -25,7 +25,8 @@
     "db:seed": "npm run db:seed -w @medislot/api",
     "slots:generate": "npm run slots:generate -w @medislot/api",
     "bench:booking": "npm run bench:booking -w @medislot/api --",
-    "bench:availability": "npm run bench:availability -w @medislot/api --"
+    "bench:availability": "npm run bench:availability -w @medislot/api --",
+    "e2e": "npm run e2e -w @medislot/web --"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

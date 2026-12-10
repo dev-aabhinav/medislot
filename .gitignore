@@ -15,3 +15,7 @@ coverage/
 .vscode/
 .idea/
 *.log
+
+# Playwright end-to-end test output (traces, screenshots of failures).
+test-results/
+playwright-report/
