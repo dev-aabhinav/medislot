@@ -1,0 +1,65 @@
+
+
+  █ THRESHOLDS 
+
+    http_req_duration{name:DELETE /holds/:id}
+    ✓ 'max>=0' max=122.54ms
+
+    http_req_duration{name:GET /availability}
+    ✓ 'max>=0' max=350.42ms
+
+    http_req_duration{name:GET /doctors}
+    ✓ 'max>=0' max=314.73ms
+
+    http_req_duration{name:POST /cancel}
+    ✓ 'max>=0' max=139.24ms
+
+    http_req_duration{name:POST /confirm}
+    ✓ 'max>=0' max=234.61ms
+
+    http_req_duration{name:POST /holds}
+    ✓ 'max>=0' max=304.31ms
+
+    unexpected_status
+    ✓ 'count==0' count=0
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 71923   1095.045313/s
+    checks_succeeded...: 100.00% 71923 out of 71923
+    checks_failed......: 0.00%   0 out of 71923
+
+    ✓ status 200
+
+    CUSTOM
+    bookings_cancelled.............: 327    4.978655/s
+    bookings_confirmed.............: 1122   17.082725/s
+    unexpected_status..............: 0      0/s
+
+    HTTP
+    http_req_duration..............: avg=6.23ms  min=295.12µs med=2.39ms  p(90)=12.86ms p(95)=20.01ms p(99)=59.87ms  max=350.42ms
+      { expected_response:true }...: avg=6.23ms  min=295.12µs med=2.39ms  p(90)=12.86ms p(95)=20.01ms p(99)=59.87ms  max=350.42ms
+      { name:DELETE /holds/:id }...: avg=15.34ms min=4.32ms   med=11.29ms p(90)=24.56ms p(95)=32.15ms p(99)=107.49ms max=122.54ms
+      { name:GET /availability }...: avg=7.18ms  min=448.59µs med=4.09ms  p(90)=13.73ms p(95)=20.51ms p(99)=58.94ms  max=350.42ms
+      { name:GET /doctors }........: avg=2.88ms  min=295.12µs med=1.49ms  p(90)=5.27ms  p(95)=8.63ms  p(99)=20.93ms  max=314.73ms
+      { name:POST /cancel }........: avg=22.3ms  min=6.86ms   med=18.43ms p(90)=34.42ms p(95)=48.12ms p(99)=92.9ms   max=139.24ms
+      { name:POST /confirm }.......: avg=27.2ms  min=8.16ms   med=20.76ms p(90)=45.66ms p(95)=63.31ms p(99)=133.98ms max=234.61ms
+      { name:POST /holds }.........: avg=22.73ms min=6.76ms   med=16.7ms  p(90)=36.08ms p(95)=56.54ms p(99)=120.74ms max=304.31ms
+    http_req_failed................: 0.00%  0 out of 77023
+    http_reqs......................: 77023  1172.694064/s
+
+    EXECUTION
+    dropped_iterations.............: 78     1.187569/s
+    iteration_duration.............: avg=6.32ms  min=373.89µs med=2.5ms   p(90)=11.87ms p(95)=20.3ms  p(99)=63.24ms  max=614.72ms
+    iterations.....................: 73723  1122.450755/s
+    vus............................: 6      min=0          max=118
+    vus_max........................: 179    min=150        max=179
+
+    NETWORK
+    data_received..................: 196 MB 3.0 MB/s
+    data_sent......................: 10 MB  153 kB/s
+
+
+
+exit=0

@@ -1,0 +1,67 @@
+time="2026-12-10T15:33:09Z" level=warning msg="Insufficient VUs, reached 1000 active VUs and cannot initialize more" executor=constant-arrival-rate scenario=browse
+
+
+  █ THRESHOLDS 
+
+    http_req_duration{name:DELETE /holds/:id}
+    ✓ 'max>=0' max=2.44s
+
+    http_req_duration{name:GET /availability}
+    ✓ 'max>=0' max=1.73s
+
+    http_req_duration{name:GET /doctors}
+    ✓ 'max>=0' max=936.65ms
+
+    http_req_duration{name:POST /cancel}
+    ✓ 'max>=0' max=4.71s
+
+    http_req_duration{name:POST /confirm}
+    ✓ 'max>=0' max=4.73s
+
+    http_req_duration{name:POST /holds}
+    ✓ 'max>=0' max=3.98s
+
+    unexpected_status
+    ✓ 'count==0' count=0
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 57366   856.590813/s
+    checks_succeeded...: 100.00% 57366 out of 57366
+    checks_failed......: 0.00%   0 out of 57366
+
+    ✓ status 200
+
+    CUSTOM
+    bookings_cancelled.............: 308    4.599065/s
+    bookings_confirmed.............: 970    14.484069/s
+    holds_lost_race................: 73     1.090038/s
+    unexpected_status..............: 0      0/s
+
+    HTTP
+    http_req_duration..............: avg=1.08s    min=940.65µs med=852.86ms p(90)=1.52s    p(95)=1.65s    p(99)=4.12s    max=4.73s   
+      { expected_response:true }...: avg=1.08s    min=940.65µs med=850.72ms p(90)=1.52s    p(95)=1.65s    p(99)=4.12s    max=4.73s   
+      { name:DELETE /holds/:id }...: avg=1.85s    min=96.15ms  med=2.04s    p(90)=2.33s    p(95)=2.35s    p(99)=2.42s    max=2.44s   
+      { name:GET /availability }...: avg=1.29s    min=940.65µs med=1.37s    p(90)=1.53s    p(95)=1.6s     p(99)=1.68s    max=1.73s   
+      { name:GET /doctors }........: avg=655.87ms min=11.3ms   med=686.59ms p(90)=777.87ms p(95)=824.87ms p(99)=889.88ms max=936.65ms
+      { name:POST /cancel }........: avg=3.45s    min=23.17ms  med=4.08s    p(90)=4.52s    p(95)=4.63s    p(99)=4.68s    max=4.71s   
+      { name:POST /confirm }.......: avg=3.7s     min=133.8ms  med=4.12s    p(90)=4.5s     p(95)=4.63s    p(99)=4.7s     max=4.73s   
+      { name:POST /holds }.........: avg=3.19s    min=57.69ms  med=3.43s    p(90)=3.79s    p(95)=3.89s    p(99)=3.95s    max=3.98s   
+    http_req_failed................: 0.11%  73 out of 61977
+    http_reqs......................: 61977  925.442402/s
+
+    EXECUTION
+    dropped_iterations.............: 14827  221.397204/s
+    iteration_duration.............: avg=1.14s    min=1.07ms   med=810.89ms p(90)=1.5s     p(95)=1.59s    p(99)=9.01s    max=13.87s  
+    iterations.....................: 58975  880.616449/s
+    vus............................: 6      min=0           max=1238
+    vus_max........................: 1242   min=150         max=1242
+
+    NETWORK
+    data_received..................: 158 MB 2.4 MB/s
+    data_sent......................: 8.1 MB 121 kB/s
+
+
+
+exit=0

@@ -1,0 +1,24 @@
+Temporary in-process probe (not committed code): node --import probe.mjs, logging every 5 s the
+event-loop delay (monitorEventLoopDelay, resolution 10 ms) and how long each query waited for a
+pooled Postgres connection (wrapping pg.Pool.prototype.connect). browsing.js at 2,000 iterations/s,
+WEB_CONCURRENCY=1 (single process). Copied from the API log.
+
+--- DB_POOL_MAX=10 (default) ---
+[probe] loop p50=11.0ms p99=23.0ms | pool waits n=6397 p50=149.3ms p99=323.0ms
+[probe] loop p50=10.5ms p99=18.4ms | pool waits n=6155 p50=38.7ms p99=255.4ms
+[probe] loop p50=10.1ms p99=16.7ms | pool waits n=5983 p50=0.0ms p99=97.5ms
+[probe] loop p50=10.4ms p99=21.0ms | pool waits n=5694 p50=0.4ms p99=263.0ms
+[probe] loop p50=10.2ms p99=17.7ms | pool waits n=6348 p50=0.0ms p99=294.2ms
+[probe] loop p50=11.0ms p99=22.8ms | pool waits n=5958 p50=598.1ms p99=817.3ms
+k6 (browse-2000-probe.txt): GET /doctors med=59.16ms p95=743.3ms; 1,903 req/s achieved
+
+--- DB_POOL_MAX=30 ---
+[probe] loop p50=19.5ms p99=58.6ms | pool waits n=5130 p50=753.8ms p99=977.1ms
+[probe] loop p50=16.6ms p99=39.4ms | pool waits n=6002 p50=904.6ms p99=1023.7ms
+[probe] loop p50=18.5ms p99=48.0ms | pool waits n=5583 p50=1123.5ms p99=1210.9ms
+[probe] loop p50=14.0ms p99=34.5ms | pool waits n=6599 p50=1133.8ms p99=1376.0ms
+k6 (browse-2000-pool30.txt): GET /doctors med=908.95ms p95=1.38s; 1,754 req/s achieved
+
+Reading: requests that need Postgres queue for a connection. Tripling the pool made the
+queue LONGER and the event loop slower: more work in flight in the same single process.
+The connection pool was a symptom, not the cause.

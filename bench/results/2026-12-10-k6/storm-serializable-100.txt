@@ -1,0 +1,49 @@
+time="2026-12-10T15:12:23Z" level=info msg="storm slot: 733d8715-805d-42b0-bb15-346fddb94fa2" source=console
+time="2026-12-10T15:12:23Z" level=error msg="failed to handle the end-of-test summary" error="Could not save some summary information:\n\t- could not open '/out/storm-serializable-100.json': open /out/storm-serializable-100.json: permission denied"
+
+
+  █ THRESHOLDS 
+
+    holds_unexpected
+    ✓ 'count==0' count=0
+
+    holds_won
+    ✓ 'count==1' count=1
+
+    http_req_duration{name:POST /holds}
+    ✓ 'max>=0' max=246.34ms
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 100     19.96181/s
+    checks_succeeded...: 100.00% 100 out of 100
+    checks_failed......: 0.00%   0 out of 100
+
+    ✓ 201 or 409
+
+    CUSTOM
+    holds_refused..................: 99     19.762192/s
+    holds_unexpected...............: 0      0/s
+    holds_won......................: 1      0.199618/s
+
+    HTTP
+    http_req_duration..............: avg=162.71ms min=15.44ms med=161.67ms p(90)=234.24ms p(95)=241.4ms  p(99)=246.18ms max=248.32ms
+      { expected_response:true }...: avg=147.81ms min=15.44ms med=132.86ms p(90)=206.57ms p(95)=221.99ms p(99)=242.83ms max=248.32ms
+      { name:POST /holds }.........: avg=177.07ms min=71.94ms med=177.68ms p(90)=239.74ms p(95)=242.81ms p(99)=246.18ms max=246.34ms
+    http_req_failed................: 49.25% 99 out of 201
+    http_reqs......................: 201    40.123238/s
+
+    EXECUTION
+    iteration_duration.............: avg=2.18s    min=2.07s   med=2.18s    p(90)=2.25s    p(95)=2.25s    p(99)=2.26s    max=2.26s   
+    iterations.....................: 100    19.96181/s
+    vus............................: 29     min=0         max=100
+    vus_max........................: 100    min=100       max=100
+
+    NETWORK
+    data_received..................: 97 kB  19 kB/s
+    data_sent......................: 52 kB  10 kB/s
+
+
+
+exit=0

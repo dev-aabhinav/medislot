@@ -1,0 +1,48 @@
+
+
+  █ THRESHOLDS 
+
+    http_req_duration{name:GET /availability}
+    ✓ 'max>=0' max=1.4s
+
+    http_req_duration{name:GET /doctors}
+    ✓ 'max>=0' max=1.44s
+
+    http_req_duration{name:GET /doctors/:id}
+    ✓ 'max>=0' max=1.44s
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 87025   2480.89542/s
+    checks_succeeded...: 100.00% 87025 out of 87025
+    checks_failed......: 0.00%   0 out of 87025
+
+    ✓ status 200
+
+    HTTP
+    http_req_duration..............: avg=10.23ms min=239.3µs  med=3.13ms p(90)=18.76ms p(95)=35.93ms p(99)=79.63ms max=1.44s
+      { expected_response:true }...: avg=10.23ms min=239.3µs  med=3.13ms p(90)=18.76ms p(95)=35.93ms p(99)=79.63ms max=1.44s
+      { name:GET /availability }...: avg=11.18ms min=392.67µs med=3.36ms p(90)=21.23ms p(95)=42.19ms p(99)=86.49ms max=1.4s 
+      { name:GET /doctors }........: avg=8.87ms  min=239.3µs  med=2.5ms  p(90)=15.96ms p(95)=30.45ms p(99)=66.32ms max=1.44s
+      { name:GET /doctors/:id }....: avg=11.06ms min=838.66µs med=3.87ms p(90)=19.17ms p(95)=36.36ms p(99)=85.81ms max=1.44s
+    http_req_failed................: 0.00%  0 out of 87027
+    http_reqs......................: 87027  2480.952436/s
+
+    EXECUTION
+    dropped_iterations.............: 467    13.313165/s
+    iteration_duration.............: avg=10.43ms min=321.84µs med=3.3ms  p(90)=19.1ms  p(95)=36.19ms p(99)=79.87ms max=1.44s
+    iterations.....................: 87025  2480.89542/s
+    vus............................: 19     min=2          max=248
+    vus_max........................: 289    min=277        max=289
+
+    NETWORK
+    data_received..................: 162 MB 4.6 MB/s
+    data_sent......................: 11 MB  305 kB/s
+
+
+
+exit=0

@@ -1,0 +1,48 @@
+time="2026-12-10T15:46:05Z" level=info msg="storm slot: 7fe3aacc-287f-4526-85e9-fa88646689c2" source=console
+
+
+  █ THRESHOLDS 
+
+    holds_unexpected
+    ✓ 'count==0' count=0
+
+    holds_won
+    ✓ 'count==1' count=1
+
+    http_req_duration{name:POST /holds}
+    ✓ 'max>=0' max=958.51ms
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 500     26.184739/s
+    checks_succeeded...: 100.00% 500 out of 500
+    checks_failed......: 0.00%   0 out of 500
+
+    ✓ 201 or 409
+
+    CUSTOM
+    holds_refused..................: 499    26.132369/s
+    holds_unexpected...............: 0      0/s
+    holds_won......................: 1      0.052369/s
+
+    HTTP
+    http_req_duration..............: avg=449.38ms min=54.81ms  med=291.86ms p(90)=904.6ms  p(95)=940.06ms p(99)=956.28ms max=958.51ms
+      { expected_response:true }...: avg=177.21ms min=54.81ms  med=173.93ms p(90)=241.45ms p(95)=263.96ms p(99)=281.41ms max=653.11ms
+      { name:POST /holds }.........: avg=723.04ms min=442.19ms med=750.23ms p(90)=940.12ms p(95)=952.79ms p(99)=957.04ms max=958.51ms
+    http_req_failed................: 49.85% 499 out of 1001
+    http_reqs......................: 1001   52.421847/s
+
+    EXECUTION
+    iteration_duration.............: avg=2.75s    min=2.42s    med=2.78s    p(90)=2.97s    p(95)=2.98s    p(99)=3s       max=3s      
+    iterations.....................: 500    26.184739/s
+    vus............................: 256    min=0           max=500
+    vus_max........................: 500    min=500         max=500
+
+    NETWORK
+    data_received..................: 471 kB 25 kB/s
+    data_sent......................: 259 kB 14 kB/s
+
+
+
+exit=0

@@ -1,0 +1,33 @@
+pg_stat_statements, top statements by total execution time, during one 60 s mixed.js run
+(BROWSE_RATE=1200, BOOK_RATE=30, WEB_CONCURRENCY=2, no search cache). Reset before the run.
+
+ calls | total_ms | mean_ms | plan_ms | q
+-------+----------+---------+---------+------------------------------------------------------------
+ 30830 |    87800 |    2.85 |       0 | SELECT d.id, u.full_name AS "fullName", d.specialty, ...   (doctor search, GET /api/doctors)
+ 31285 |    40187 |    1.28 |       0 | SELECT s.id, s.starts_at AS "startsAt", ... bookable ...   (availability, cache miss)
+ 31285 |     3422 |    0.11 |       0 | select "clinics"."timezone" from "doctors" inner join ...  (availability, cache miss)
+  2585 |     1546 |    0.60 |       0 | INSERT INTO idempotency_keys ...
+   995 |      875 |    0.88 |       0 | insert into "appointments" ...
+  1219 |      857 |    0.70 |       0 | INSERT INTO slot_holds ...
+  2585 |      720 |    0.28 |       0 | update "idempotency_keys" set "response_status" ...
+  1221 |      425 |    0.35 |       0 | UPDATE slots SET status = $3, version = version + $4 ...
+  1300 |      379 |    0.29 |       0 | SELECT a.id, a.slot_id ... (appointment after confirm)
+  2743 |      330 |    0.12 |       0 | SELECT DISTINCT doctor_id ... (cache invalidation lookup)
+  1300 |      292 |    0.22 |       0 | UPDATE slots SET status = $2 ...
+  2809 |      253 |    0.09 |       0 | select * from "users" where "id" = $1  (session user)
+
+Doctor search: 87.8 s of execution in a 60 s run = ~1.5 CPU cores of Postgres, 47% of the
+listed total. Availability misses are second: with 8 demo doctors and ~20 writes/s, every
+doctor's cache version is bumped several times a second, so most calendar reads miss.
+
+--- After adding the 5 s search cache (mixed-wc2-1200-30-search5) ---
+ calls | total_ms | mean_ms |                                   q                                    
+-------+----------+---------+------------------------------------------------------------------------
+ 15927 |     6068 |    0.38 | SELECT s.id, s.starts_at AS "startsAt", s.ends_at AS "endsAt", ( "s".s
+ 15927 |      888 |    0.06 | select "clinics"."timezone" from "doctors" inner join "clinics" on "cl
+   170 |      683 |    4.02 | SELECT d.id, u.full_name AS "fullName", d.specialty, d.consultation_fe
+  2835 |      678 |    0.24 | INSERT INTO idempotency_keys (user_id, key, request_hash) VALUES ($1, 
+  1122 |      482 |    0.43 | insert into "appointments" ("slot_id", "patient_id", "doctor_id") valu
+  1386 |      391 |    0.28 | INSERT INTO slot_holds (slot_id, patient_id, expires_at) VALUES ($1, $
+(6 rows)
+

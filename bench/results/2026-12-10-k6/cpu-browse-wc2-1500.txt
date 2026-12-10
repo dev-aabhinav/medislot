@@ -1,0 +1,16 @@
+15:29:16 api=0 pg=0 redis=0 k6=146 idle=64.9
+15:29:18 api=0 pg=98 redis=4 k6=50 idle=15.6
+15:29:20 api=0 pg=100 redis=5 k6=44 idle=24.1
+15:29:22 api=0 pg=105 redis=4 k6=50 idle=21.0
+15:29:24 api=0 pg=119 redis=5 k6=49 idle=14.9
+15:29:26 api=0 pg=102 redis=5 k6=49 idle=29.8
+15:29:28 api=0 pg=105 redis=4 k6=52 idle=27.3
+15:29:30 api=0 pg=108 redis=6 k6=50 idle=28.5
+15:29:32 api=0 pg=114 redis=6 k6=50 idle=26.0
+15:29:34 api=0 pg=111 redis=5 k6=52 idle=24.5
+15:29:36 api=0 pg=114 redis=6 k6=50 idle=26.8
+15:29:38 api=0 pg=108 redis=6 k6=50 idle=28.5
+15:29:40 api=0 pg=105 redis=5 k6=49 idle=29.4
+15:29:42 api=0 pg=108 redis=6 k6=50 idle=27.5
+15:29:44 api=0 pg=104 redis=6 k6=48 idle=29.0
+15:29:46 api=0 pg=100 redis=4 k6=49 idle=33.1

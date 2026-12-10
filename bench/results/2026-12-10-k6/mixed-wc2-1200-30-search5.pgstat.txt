@@ -1,0 +1,10 @@
+ calls | total_ms | mean_ms |                                   q                                    
+-------+----------+---------+------------------------------------------------------------------------
+ 15927 |     6068 |    0.38 | SELECT s.id, s.starts_at AS "startsAt", s.ends_at AS "endsAt", ( "s".s
+ 15927 |      888 |    0.06 | select "clinics"."timezone" from "doctors" inner join "clinics" on "cl
+   170 |      683 |    4.02 | SELECT d.id, u.full_name AS "fullName", d.specialty, d.consultation_fe
+  2835 |      678 |    0.24 | INSERT INTO idempotency_keys (user_id, key, request_hash) VALUES ($1, 
+  1122 |      482 |    0.43 | insert into "appointments" ("slot_id", "patient_id", "doctor_id") valu
+  1386 |      391 |    0.28 | INSERT INTO slot_holds (slot_id, patient_id, expires_at) VALUES ($1, $
+(6 rows)
+

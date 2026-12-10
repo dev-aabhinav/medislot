@@ -1,0 +1,49 @@
+time="2026-12-10T15:31:03Z" level=warning msg="Insufficient VUs, reached 2000 active VUs and cannot initialize more" executor=ramping-arrival-rate scenario=browse
+
+
+  █ THRESHOLDS 
+
+    http_req_duration{name:GET /availability}
+    ✓ 'max>=0' max=3s
+
+    http_req_duration{name:GET /doctors}
+    ✓ 'max>=0' max=1.66s
+
+    http_req_duration{name:GET /doctors/:id}
+    ✓ 'max>=0' max=1.65s
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 77424   2145.876518/s
+    checks_succeeded...: 100.00% 77424 out of 77424
+    checks_failed......: 0.00%   0 out of 77424
+
+    ✓ status 200
+
+    HTTP
+    http_req_duration..............: avg=642.99ms min=555.88µs med=841.88ms p(90)=1.31s   p(95)=1.46s p(99)=1.97s max=3s   
+      { expected_response:true }...: avg=642.99ms min=555.88µs med=841.88ms p(90)=1.31s   p(95)=1.46s p(99)=1.97s max=3s   
+      { name:GET /availability }...: avg=123.98ms min=555.88µs med=12.3ms   p(90)=51.46ms p(95)=1.07s p(99)=2.25s max=3s   
+      { name:GET /doctors }........: avg=997.16ms min=9.52ms   med=985.55ms p(90)=1.39s   p(95)=1.47s p(99)=1.56s max=1.66s
+      { name:GET /doctors/:id }....: avg=993.08ms min=11.38ms  med=982.76ms p(90)=1.38s   p(95)=1.47s p(99)=1.55s max=1.65s
+    http_req_failed................: 0.00%  0 out of 77426
+    http_reqs......................: 77426  2145.93195/s
+
+    EXECUTION
+    dropped_iterations.............: 10076  279.265496/s
+    iteration_duration.............: avg=643.33ms min=663.34µs med=842.16ms p(90)=1.31s   p(95)=1.46s p(99)=1.97s max=3s   
+    iterations.....................: 77424  2145.876518/s
+    vus............................: 145    min=145        max=1999
+    vus_max........................: 2000   min=358        max=2000
+
+    NETWORK
+    data_received..................: 148 MB 4.1 MB/s
+    data_sent......................: 9.5 MB 264 kB/s
+
+
+
+exit=0

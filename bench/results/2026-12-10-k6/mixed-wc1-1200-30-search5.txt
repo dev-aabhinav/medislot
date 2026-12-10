@@ -1,0 +1,66 @@
+
+
+  █ THRESHOLDS 
+
+    http_req_duration{name:DELETE /holds/:id}
+    ✓ 'max>=0' max=624.77ms
+
+    http_req_duration{name:GET /availability}
+    ✓ 'max>=0' max=727.16ms
+
+    http_req_duration{name:GET /doctors}
+    ✓ 'max>=0' max=712.71ms
+
+    http_req_duration{name:POST /cancel}
+    ✓ 'max>=0' max=1.16s
+
+    http_req_duration{name:POST /confirm}
+    ✓ 'max>=0' max=1.25s
+
+    http_req_duration{name:POST /holds}
+    ✓ 'max>=0' max=1.03s
+
+    unexpected_status
+    ✓ 'count==0' count=0
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 71650   1072.577762/s
+    checks_succeeded...: 100.00% 71650 out of 71650
+    checks_failed......: 0.00%   0 out of 71650
+
+    ✓ status 200
+
+    CUSTOM
+    bookings_cancelled.............: 330    4.939995/s
+    bookings_confirmed.............: 1110   16.616348/s
+    holds_lost_race................: 6      0.089818/s
+    unexpected_status..............: 0      0/s
+
+    HTTP
+    http_req_duration..............: avg=27.88ms  min=341.29µs med=4.18ms  p(90)=32.93ms  p(95)=224.7ms  p(99)=409.33ms max=1.25s   
+      { expected_response:true }...: avg=27.84ms  min=341.29µs med=4.18ms  p(90)=32.86ms  p(95)=224.62ms p(99)=408.87ms max=1.25s   
+      { name:DELETE /holds/:id }...: avg=68.89ms  min=4.4ms    med=15.97ms p(90)=270.65ms p(95)=464.41ms p(99)=604.66ms max=624.77ms
+      { name:GET /availability }...: avg=40.83ms  min=422.5µs  med=6.16ms  p(90)=127.27ms p(95)=303.6ms  p(99)=412.96ms max=727.16ms
+      { name:GET /doctors }........: avg=5.74ms   min=341.29µs med=2.27ms  p(90)=10.28ms  p(95)=14.15ms  p(99)=25.1ms   max=712.71ms
+      { name:POST /cancel }........: avg=99.35ms  min=9.31ms   med=25.3ms  p(90)=211.42ms p(95)=776.08ms p(99)=1.03s    max=1.16s   
+      { name:POST /confirm }.......: avg=131.29ms min=8.77ms   med=27.7ms  p(90)=467.35ms p(95)=860.93ms p(99)=1.17s    max=1.25s   
+      { name:POST /holds }.........: avg=112.22ms min=7.64ms   med=22.51ms p(90)=432.93ms p(95)=730.55ms p(99)=976.5ms  max=1.03s   
+    http_req_failed................: 0.00%  6 out of 76762
+    http_reqs......................: 76762  1149.10278/s
+
+    EXECUTION
+    dropped_iterations.............: 359    5.374116/s
+    iteration_duration.............: avg=28.89ms  min=444.47µs med=4.18ms  p(90)=32.61ms  p(95)=214.76ms p(99)=400.56ms max=3.31s   
+    iterations.....................: 73443  1099.418403/s
+    vus............................: 3      min=0          max=292
+    vus_max........................: 314    min=150        max=314
+
+    NETWORK
+    data_received..................: 200 MB 3.0 MB/s
+    data_sent......................: 10 MB  150 kB/s
+
+
+
+exit=0

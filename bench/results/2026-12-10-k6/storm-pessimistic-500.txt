@@ -1,0 +1,49 @@
+time="2026-12-10T15:11:25Z" level=info msg="storm slot: d93cc978-e0af-4908-9935-040988accadc" source=console
+time="2026-12-10T15:11:25Z" level=error msg="failed to handle the end-of-test summary" error="Could not save some summary information:\n\t- could not open '/out/storm-pessimistic-500.json': open /out/storm-pessimistic-500.json: permission denied"
+
+
+  █ THRESHOLDS 
+
+    holds_unexpected
+    ✓ 'count==0' count=0
+
+    holds_won
+    ✓ 'count==1' count=1
+
+    http_req_duration{name:POST /holds}
+    ✓ 'max>=0' max=1.54s
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 500     30.004951/s
+    checks_succeeded...: 100.00% 500 out of 500
+    checks_failed......: 0.00%   0 out of 500
+
+    ✓ 201 or 409
+
+    CUSTOM
+    holds_refused..................: 499    29.944941/s
+    holds_unexpected...............: 0      0/s
+    holds_won......................: 1      0.06001/s
+
+    HTTP
+    http_req_duration..............: avg=698.24ms min=12.85ms  med=294.35ms p(90)=1.52s    p(95)=1.53s    p(99)=1.54s    max=1.54s   
+      { expected_response:true }...: avg=143.76ms min=12.85ms  med=124.41ms p(90)=199.96ms p(95)=208.85ms p(99)=234.11ms max=800.14ms
+      { name:POST /holds }.........: avg=1.25s    min=637.76ms med=1.49s    p(90)=1.53s    p(95)=1.54s    p(99)=1.54s    max=1.54s   
+    http_req_failed................: 49.85% 499 out of 1001
+    http_reqs......................: 1001   60.069912/s
+
+    EXECUTION
+    iteration_duration.............: avg=3.27s    min=2.64s    med=3.51s    p(90)=3.57s    p(95)=3.58s    p(99)=3.59s    max=3.59s   
+    iterations.....................: 500    30.004951/s
+    vus............................: 361    min=0           max=500
+    vus_max........................: 500    min=500         max=500
+
+    NETWORK
+    data_received..................: 471 kB 28 kB/s
+    data_sent......................: 259 kB 16 kB/s
+
+
+
+exit=0

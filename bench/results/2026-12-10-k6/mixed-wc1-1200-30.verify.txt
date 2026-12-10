@@ -1,0 +1,5 @@
+ live_claims | slots_taken_twice 
+-------------+-------------------
+         662 |                 0
+(1 row)
+
