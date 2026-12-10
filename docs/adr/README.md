@@ -19,5 +19,6 @@ supersedes it, so the history of _why_ stays readable.
 | [0011](0011-hosting.md)                      | Vercel + Render + Neon + Upstash, all free tiers    | Accepted |
 | [0012](0012-scrypt-password-hashing.md)      | scrypt for password hashing                         | Accepted |
 | [0013](0013-schema-conventions.md)           | Schema conventions and SQL migrations               | Accepted |
+| [0014](0014-slot-generation-in-sql.md)       | Generate slots in SQL, Postgres does timezone math  | Accepted |
 
 Template: Context → Decision → Alternatives considered → Consequences → Interview explanation.

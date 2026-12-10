@@ -8,9 +8,10 @@ MediSlot is a doctor appointment booking platform built around one hard rule:
 **Two patients must never receive the same appointment slot, even when hundreds
 of people try to book it at the same moment.**
 
-Status: **M1 – database, auth and roles.** Full schema with database-enforced
-double-booking guards, migrations, fake seed data, login with server-side
-sessions, and role-based access. Booking features arrive in M2–M3.
+Status: **M2 – schedules, slots and search.** Database-enforced
+double-booking guards, login and roles, doctor weekly schedules and leave,
+timezone-correct slot generation, doctor search and availability. Booking
+(hold → confirm) arrives in M3.
 
 |             |                  |
 | ----------- | ---------------- |

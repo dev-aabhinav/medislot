@@ -83,6 +83,74 @@ Revokes the current session and clears the cookie. `204`, also when not logged i
 
 Auth required. `200 { "user": … }`. Errors: 401.
 
+## Browsing (no login needed)
+
+All times are UTC ISO strings; each response carries the clinic `timezone`
+for display. A `date` is a **clinic-local** calendar day (`YYYY-MM-DD`).
+
+### `GET /api/clinics`
+
+`200 { "clinics": [{ "id", "name", "city", "address", "timezone" }] }`
+
+### `GET /api/specialties`
+
+`200 { "specialties": ["Cardiologist", "Dermatologist", …] }`
+
+### `GET /api/doctors`
+
+Query (all optional): `specialty` (case-insensitive exact), `clinicId` (uuid),
+`date` (only doctors with a free slot that local day), `q` (part of the name),
+`limit` (1–50, default 20), `offset` (default 0).
+
+```json
+{
+  "doctors": [
+    {
+      "id": "…",
+      "fullName": "Dr Sana Shaikh",
+      "specialty": "Cardiologist",
+      "consultationFeePaise": 120000,
+      "slotDurationMinutes": 30,
+      "clinicId": "…",
+      "clinicName": "Riverside Health Centre (demo)",
+      "city": "Pune",
+      "timezone": "Asia/Kolkata",
+      "nextAvailableSlot": { "id": "…", "startsAt": "2026-12-10T11:30:00.000Z" }
+    }
+  ],
+  "limit": 20,
+  "offset": 0
+}
+```
+
+Sorted by soonest free slot (doctors with none last), then name. Errors: 400.
+
+### `GET /api/doctors/:id`
+
+Profile with clinic details. Errors: 400 (bad uuid), 404.
+
+### `GET /api/doctors/:id/availability?date=YYYY-MM-DD`
+
+Every future slot of that doctor on the clinic-local date, free or not.
+
+```json
+{
+  "doctorId": "…",
+  "date": "2026-12-11",
+  "timezone": "Asia/Kolkata",
+  "slots": [
+    {
+      "id": "…",
+      "startsAt": "2026-12-11T03:30:00.000Z",
+      "endsAt": "2026-12-11T04:00:00.000Z",
+      "available": true
+    }
+  ]
+}
+```
+
+`available` is false when the slot is held (unexpired) or booked. Errors: 400, 404.
+
 ## Doctor
 
 ### `GET /api/doctor/profile`
@@ -104,6 +172,53 @@ Role: `doctor`. The logged-in doctor's profile.
 ```
 
 Errors: 401, 403, 404.
+
+All doctor routes act on the **logged-in** doctor; ids are never taken from the URL for "my" data.
+
+### `GET /api/doctor/schedule`
+
+`200 { "blocks": [{ "dayOfWeek": 1, "startTime": "09:00", "endTime": "13:00" }] }`
+(`dayOfWeek` 0 = Sunday; times are clinic-local.)
+
+### `PUT /api/doctor/schedule`
+
+Replaces the whole weekly schedule and rebuilds future slots.
+
+```json
+{
+  "blocks": [
+    { "dayOfWeek": 1, "startTime": "09:00", "endTime": "13:00" },
+    { "dayOfWeek": 1, "startTime": "17:00", "endTime": "20:00" }
+  ]
+}
+```
+
+`200 { "blocks": […], "slots": { "removed": 120, "created": 96, "bookingsOutsideSchedule": 0 } }`
+Errors: 400 (bad times, overlapping blocks on one day), 401, 403.
+Booked appointments are never cancelled automatically; `bookingsOutsideSchedule` counts them.
+
+### `GET /api/doctor/exceptions`
+
+Current and upcoming leave/holidays.
+
+### `POST /api/doctor/exceptions`
+
+```json
+{
+  "kind": "leave",
+  "startsAt": "2026-12-24T00:00:00+05:30",
+  "endsAt": "2026-12-26T00:00:00+05:30",
+  "reason": "Conference"
+}
+```
+
+Timestamps must include an offset. Max 90 days. Free slots inside the period
+are removed. `201 { "exception": {…}, "slots": { "removed", "created", "bookingsOutsideSchedule" } }`
+
+### `DELETE /api/doctor/exceptions/:id`
+
+Removes the leave (only your own; others' → 404) and regenerates the slots it
+had blocked. `200 { "slots": {…} }`
 
 ## Clinic admin
 
