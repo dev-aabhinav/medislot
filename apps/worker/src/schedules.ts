@@ -5,11 +5,15 @@ import type { Queues } from '@medislot/api/jobs';
 // running two workers doesn't run each job twice.
 //
 // Cron patterns: minute hour day-of-month month day-of-week.
-export async function registerSchedules(queues: Queues, timezone: string): Promise<void> {
+export async function registerSchedules(
+  queues: Queues,
+  timezone: string,
+  opts: { sweepEverySeconds?: number } = {},
+): Promise<void> {
   // Safety net for lost hold/offer expiry jobs (see handlers.sweepExpired).
   await queues.maintenance.upsertJobScheduler(
     'sweep-expired',
-    { every: 60_000 },
+    { every: (opts.sweepEverySeconds ?? 60) * 1000 },
     { name: 'sweep-expired', data: {} },
   );
   // Hourly at :05, re-queue reminders that may have been lost.

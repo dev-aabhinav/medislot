@@ -20,6 +20,10 @@ import type { Processor, QueueName } from '@medislot/api/jobs';
 //     stays in the failed list for an admin to inspect and retry.
 
 export type WorkerTuning = {
+  // Seconds an idle worker blocks on Redis waiting for a job. New jobs wake
+  // it at once, and it never sleeps past a delayed job's due time, so a longer
+  // wait only means fewer "anything yet?" commands.
+  drainDelay?: number;
   lockDuration?: number;
   stalledInterval?: number;
   maxStalledCount?: number;
@@ -49,6 +53,7 @@ export function createWorkers(opts: {
       connection: opts.connection,
       prefix: opts.prefix,
       concurrency: CONCURRENCY[name],
+      drainDelay: opts.tuning?.drainDelay ?? 5,
       lockDuration: opts.tuning?.lockDuration ?? 30_000,
       stalledInterval: opts.tuning?.stalledInterval ?? 30_000,
       maxStalledCount: opts.tuning?.maxStalledCount ?? 1,

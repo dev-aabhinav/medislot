@@ -1,0 +1,13 @@
+default-idle: 1744 commands in 180 s
+cmdstat_evalsha:calls=226,usec=13899,usec_per_call=61.50,rejected_calls=0,failed_calls=0
+cmdstat_hmget:calls=197,usec=820,usec_per_call=4.16,rejected_calls=0,failed_calls=0
+cmdstat_del:calls=192,usec=197,usec_per_call=1.03,rejected_calls=0,failed_calls=0
+cmdstat_zrange:calls=191,usec=153,usec_per_call=0.80,rejected_calls=0,failed_calls=0
+cmdstat_zrangebyscore:calls=188,usec=438,usec_per_call=2.33,rejected_calls=0,failed_calls=0
+cmdstat_rpoplpush:calls=188,usec=136,usec_per_call=0.72,rejected_calls=0,failed_calls=0
+cmdstat_zpopmin:calls=184,usec=101,usec_per_call=0.55,rejected_calls=0,failed_calls=0
+cmdstat_bzpopmin:calls=183,usec=1088,usec_per_call=5.95,rejected_calls=0,failed_calls=0
+cmdstat_ping:calls=98,usec=172,usec_per_call=1.76,rejected_calls=0,failed_calls=0
+cmdstat_hget:calls=50,usec=117,usec_per_call=2.34,rejected_calls=0,failed_calls=0
+cmdstat_exists:calls=47,usec=138,usec_per_call=2.94,rejected_calls=0,failed_calls=0
+cmdstat_xtrim:calls=35,usec=41,usec_per_call=1.17,rejected_calls=0,failed_calls=0

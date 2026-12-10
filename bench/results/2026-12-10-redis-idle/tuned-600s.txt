@@ -1,0 +1,11 @@
+ok
+tuned-idle: 1020 commands in 600 s
+cmdstat_ping:calls=301,usec=795,usec_per_call=2.64,rejected_calls=0,failed_calls=0
+cmdstat_evalsha:calls=86,usec=8334,usec_per_call=96.91,rejected_calls=0,failed_calls=0
+cmdstat_hmget:calls=78,usec=504,usec_per_call=6.46,rejected_calls=0,failed_calls=0
+cmdstat_zrangebyscore:calls=74,usec=389,usec_per_call=5.26,rejected_calls=0,failed_calls=0
+cmdstat_zrange:calls=74,usec=216,usec_per_call=2.92,rejected_calls=0,failed_calls=0
+cmdstat_rpoplpush:calls=74,usec=94,usec_per_call=1.27,rejected_calls=0,failed_calls=0
+cmdstat_del:calls=74,usec=90,usec_per_call=1.22,rejected_calls=0,failed_calls=0
+
+[exited with code 0]
