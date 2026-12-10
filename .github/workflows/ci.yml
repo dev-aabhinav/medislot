@@ -53,6 +53,8 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm run typecheck
+      # Proves the migrations apply cleanly to an empty database.
+      - run: npm run db:migrate
       - run: npm test
       - run: npm run build
 

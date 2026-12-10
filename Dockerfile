@@ -26,6 +26,9 @@ RUN npm ci --omit=dev \
 COPY apps/api/src apps/api/src
 COPY apps/worker/src apps/worker/src
 COPY packages/shared/src packages/shared/src
+# SQL migrations, applied as a deploy step with:
+#   node apps/api/src/scripts/migrate.ts
+COPY db/migrations db/migrations
 
 # Run as the unprivileged "node" user that the base image provides, not root.
 USER node
