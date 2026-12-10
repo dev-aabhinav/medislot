@@ -1,3 +1,4 @@
 // Public entry point of the shared package. Apps import from
 // '@medislot/shared', never from deep file paths, so files here can move freely.
+export * from './auth.ts';
 export * from './health.ts';
