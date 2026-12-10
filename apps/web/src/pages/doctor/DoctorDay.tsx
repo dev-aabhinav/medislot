@@ -22,8 +22,7 @@ export function useDoctorProfile() {
   );
 }
 
-// The doctor's appointment list for one day: like the printed sheet the
-// receptionist hands the doctor each morning.
+// The doctor's appointment list for one day.
 export function DoctorDay() {
   const profile = useDoctorProfile();
   return (

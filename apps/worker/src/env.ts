@@ -11,9 +11,9 @@ const schema = z.object({
   EMAIL_FROM: z.email().default('no-reply@medislot.example'),
   // Postgres connections for the worker's jobs. Small: jobs are few and short.
   WORKER_DB_POOL_MAX: z.coerce.number().int().min(1).max(50).default(5),
-  // Redis command budget (M8). Upstash's free plan allows 500K commands a
+  // Redis command budget. Upstash's free plan allows 500K commands a
   // month; an idle worker with the defaults below uses ~10 a second. The
-  // production values (render.yaml) cut that down; see docs/DEPLOYMENT.md.
+  // production values (render.yaml) cut that down; see docs/deployment.md.
   // Seconds an idle worker waits on Redis before asking again.
   WORKER_DRAIN_DELAY: z.coerce.number().int().min(1).max(600).default(5),
   // Seconds between checks for jobs whose worker died mid-job.

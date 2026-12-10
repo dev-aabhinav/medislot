@@ -18,7 +18,7 @@ import { createWorkers } from './workers.ts';
 // Starts every BullMQ worker and the recurring schedules, and returns how to
 // stop them. Two entry points use it:
 //   main.ts        - the worker as its own process (docker-compose, paid hosting)
-//   all-in-one.ts  - the worker inside the API's container (free hosting, M8)
+//   all-in-one.ts  - the worker inside the API's container (free hosting)
 
 export type RunningWorker = { stop(): Promise<void> };
 
@@ -61,7 +61,7 @@ export async function startWorker(
   );
 
   return {
-    // worker.close() stops taking new jobs and WAITS for the ones in progress
+    // worker.close() stops taking new jobs and waits for the ones in progress
     // to finish, so a reminder isn't cut off half-way.
     async stop() {
       await Promise.allSettled(workers.map((w) => w.close()));

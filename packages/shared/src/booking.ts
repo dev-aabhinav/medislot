@@ -2,7 +2,6 @@ import { z } from 'zod';
 
 // Booking requests and responses, shared by API and web.
 
-// Clinic analogy: the sticky note with your name lasts five minutes.
 export const HOLD_MINUTES = 5;
 
 export const STRATEGIES = ['pessimistic', 'optimistic', 'constraint', 'serializable'] as const;

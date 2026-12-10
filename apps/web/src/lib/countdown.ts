@@ -12,7 +12,7 @@ export function formatCountdown(seconds: number): string {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-// Re-renders every second with the seconds left. The SERVER decides expiry
+// Re-renders every second with the seconds left. The server decides expiry
 // (database clock); this is only the display. If the user's clock is off,
 // the countdown is off too, but confirming late still gets a clear 410.
 export function useCountdown(expiresAt: string | null): number {

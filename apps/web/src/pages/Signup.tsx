@@ -7,7 +7,7 @@ import { errorMessage } from '../lib/api.ts';
 import { validate } from '../lib/form.ts';
 import { Alert, Button, Card, Field } from '../components/ui.tsx';
 
-// Sign-up always creates a PATIENT. Doctors are added by a clinic admin.
+// Sign-up always creates a patient. Doctors are added by a clinic admin.
 export function Signup() {
   const { signup } = useAuth();
   const navigate = useNavigate();

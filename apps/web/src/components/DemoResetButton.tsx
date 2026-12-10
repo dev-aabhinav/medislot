@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '../lib/api.ts';
 
-// "Reset demo data" in the footer (M9). Shown only when the API says the
+// "Reset demo data" in the footer. Shown only when the API says the
 // button is enabled (DEMO_RESET_BUTTON=on on the public demo, off locally).
 // It wipes everything visitors created and reloads the fake data, so it asks
 // first. The API allows one reset per 10 minutes for the whole site.

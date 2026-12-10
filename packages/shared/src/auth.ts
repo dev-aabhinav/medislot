@@ -6,7 +6,7 @@ export const ROLES = ['patient', 'doctor', 'clinic_admin'] as const;
 export const roleSchema = z.enum(ROLES);
 export type Role = z.infer<typeof roleSchema>;
 
-// Trim and lower-case BEFORE checking the format, so " Asha@Example.com "
+// Trim and lower-case before checking the format, so " Asha@Example.com "
 // and "asha@example.com" are the same account (the DB also enforces lower case).
 export const emailSchema = z.string().trim().toLowerCase().pipe(z.email().max(254));
 
@@ -32,8 +32,8 @@ export const loginRequestSchema = z.object({
 });
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
 
-// What the API returns about a user. Deliberately has NO password_hash field:
-// the response is built from this type, so the hash can't leak by accident.
+// What the API returns about a user. Deliberately has no password_hash field:
+// The response is built from this type, so the hash can't leak by accident.
 export const publicUserSchema = z.object({
   id: z.uuid(),
   email: z.string(),

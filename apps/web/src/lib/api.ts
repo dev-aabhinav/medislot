@@ -1,10 +1,6 @@
-// The ONE place the web app talks to the API. Every page calls api(), so
-// errors, JSON and idempotency keys are handled the same way everywhere.
-//
-// Same-origin requests ('/api/...'): in development Vite forwards them to the
-// API (vite.config.ts); in production the frontend host forwards them too
-// (M8). Same origin means the session cookie is sent automatically and no
-// CORS setup is needed.
+// All API calls go through api(): JSON, errors and idempotency keys in one
+// place. Paths are same-origin (/api/...), proxied by Vite in dev and by
+// Vercel in production, so the cookie just works and there's no CORS.
 
 export class ApiError extends Error {
   readonly status: number;
@@ -31,7 +27,7 @@ export class ApiError extends Error {
 type Options = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
-  // For state-changing booking calls. Pass the SAME key when retrying the
+  // For state-changing booking calls. Pass the same key when retrying the
   // same user action, so the server can't do it twice.
   idempotencyKey?: string;
   signal?: AbortSignal;

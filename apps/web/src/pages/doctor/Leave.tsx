@@ -25,7 +25,7 @@ type Exception = {
   reason: string;
 };
 
-// Days off. The doctor picks whole days in the CLINIC's calendar; we turn them
+// Days off. The doctor picks whole days in the clinic's calendar; we turn them
 // into exact instants (midnight at the start of the first day, to midnight
 // after the last day) because the API stores instants, not dates.
 export function Leave() {

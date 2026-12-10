@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 // Shapes for doctor schedules, leave, search and availability.
-// Shared so the doctor dashboard (M6) validates forms with the exact rules the API uses.
+// Shared so the doctor dashboard validates forms with the exact rules the API uses.
 
 // 'HH:MM', 24-hour clock, 00:00 to 23:59.
 export const timeOfDaySchema = z
@@ -52,7 +52,7 @@ const MAX_EXCEPTION_DAYS = 90;
 export const createExceptionSchema = z
   .object({
     kind: z.enum(['leave', 'holiday']),
-    // Full ISO timestamps WITH an offset, e.g. '2030-01-07T00:00:00+05:30',
+    // Full ISO timestamps with an offset, e.g. '2030-01-07T00:00:00+05:30',
     // so the instant is unambiguous whatever timezone the browser is in.
     startsAt: z.iso.datetime({ offset: true }),
     endsAt: z.iso.datetime({ offset: true }),

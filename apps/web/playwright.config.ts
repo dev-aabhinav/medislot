@@ -3,7 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 // Browser end-to-end tests: a real Chromium clicks through the real app
 // (Vite dev server → API → Postgres + Redis). Run with `npm run e2e`.
 //
-// They use their OWN database (<name>_e2e, reset and re-seeded each run) and
+// They use their own database (<name>_e2e, reset and re-seeded each run) and
 // Redis database 1, so they never disturb your development data.
 
 const baseDb = process.env.DATABASE_URL ?? 'postgres://medislot:medislot@localhost:5432/medislot';

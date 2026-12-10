@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { STRATEGIES } from './booking.ts';
 
-// Concurrency Lab: fire N simultaneous hold attempts at ONE slot with a
+// Concurrency Lab: fire N simultaneous hold attempts at one slot with a
 // chosen strategy (or all four, one after another) and watch the result.
 
 export const LAB_MAX_REQUESTS = 500;

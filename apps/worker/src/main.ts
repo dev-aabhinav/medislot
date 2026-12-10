@@ -1,12 +1,8 @@
 import { loadWorkerEnv } from './env.ts';
 import { startWorker } from './start.ts';
 
-// Worker entry point. It runs as a SEPARATE process from the API, so a slow
-// email or a burst of reminder jobs can never slow down a booking request,
-// and each side can be scaled on its own. The job logic itself lives in the
-// API package (@medislot/api/jobs), next to the booking code it uses.
-// (On the free hosting plan it runs inside the API container instead:
-// see all-in-one.ts.)
+// Standalone worker process, so slow jobs never compete with requests.
+// The job code itself lives in @medislot/api/jobs.
 
 const worker = await startWorker(loadWorkerEnv());
 

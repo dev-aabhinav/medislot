@@ -1,16 +1,9 @@
 import { useCallback, useRef } from 'react';
 import { ApiError, newIdempotencyKey } from './api.ts';
 
-// Runs a booking action with an Idempotency-Key, and decides when to reuse it.
-//
-//   const run = useIdempotent();
-//   await run(`hold:${slotId}`, (key) => api('/api/bookings/holds', { ..., idempotencyKey: key }));
-//
-// Same action name → same key, until the action has a definite answer:
-//   - success, or a clear "no" (4xx)  → forget the key; next click is a new action
-//   - network failure or 5xx          → KEEP the key; we don't know if it
-//     happened, so a retry must be recognised by the server as the same
-//     request (it replays the first answer instead of booking twice).
+// Keeps one Idempotency-Key per action name until the outcome is known.
+// Success or a 4xx: drop it (next click is a new action). Network error or
+// 5xx: keep it, so the retry is recognised as the same request.
 export function useIdempotent() {
   const keys = useRef(new Map<string, string>());
   return useCallback(async <T>(action: string, fn: (key: string) => Promise<T>): Promise<T> => {

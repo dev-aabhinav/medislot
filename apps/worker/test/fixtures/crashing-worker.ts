@@ -1,4 +1,4 @@
-// Run as a CHILD PROCESS by crash.test.ts. It starts real workers whose email
+// Run as a child process by crash.test.ts. It starts real workers whose email
 // provider never answers, prints STARTED when a reminder job is mid-send,
 // and then just hangs, until the test kills it with SIGKILL (no cleanup, no
 // chance to tell Redis anything: like a power cut).

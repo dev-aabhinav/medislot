@@ -1,7 +1,7 @@
 import type { Queues } from '@medislot/api/jobs';
 
 // Recurring jobs. upsertJobScheduler is idempotent: every worker process
-// calls it at startup, and Redis keeps exactly ONE schedule per id, so
+// calls it at startup, and Redis keeps exactly one schedule per id, so
 // running two workers doesn't run each job twice.
 //
 // Cron patterns: minute hour day-of-month month day-of-week.

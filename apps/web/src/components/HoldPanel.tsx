@@ -3,8 +3,7 @@ import { formatDateTime } from '../lib/format.ts';
 import { Alert, Button, Card } from './ui.tsx';
 
 // Shown while the patient holds a slot: the time held, a live countdown, and
-// Confirm / Let it go. Like a receptionist pencilling your name in for five
-// minutes while you decide.
+// Confirm / Let it go.
 export function HoldPanel({
   startsAt,
   expiresAt,

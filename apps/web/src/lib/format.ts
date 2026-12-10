@@ -1,5 +1,5 @@
 // Dates and money, in one place. Times come from the API as UTC ISO strings;
-// they are converted to the VIEWER's timezone only here, at the last moment.
+// they are converted to the viewer's timezone only here, at the last moment.
 // (Logged-in users have their own timezone; visitors get Asia/Kolkata.)
 
 export const DEFAULT_TIMEZONE = 'Asia/Kolkata';

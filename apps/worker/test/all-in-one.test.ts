@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { redisUrl, workerTestDatabaseUrl } from './helpers/env.ts';
 
-// The free-hosting entry point (all-in-one.ts): the API and ONE worker in one
+// The free-hosting entry point (all-in-one.ts): the API and one worker in one
 // container. Started as a real process, then stopped with SIGTERM like Render does.
 
 const entry = fileURLToPath(new URL('../src/all-in-one.ts', import.meta.url));

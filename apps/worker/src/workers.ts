@@ -3,21 +3,11 @@ import type { Redis } from 'ioredis';
 import { QUEUES } from '@medislot/api/jobs';
 import type { Processor, QueueName } from '@medislot/api/jobs';
 
-// One BullMQ Worker per queue. A Worker is the assistant who takes the top
-// card off one to-do list, does it, and reports back to Redis.
-//
-// What BullMQ does for us (and why each matters):
-//   - A job being worked on is LOCKED in Redis for `lockDuration`; the worker
-//     keeps renewing the lock while it runs.
-//   - If the worker process dies (crash, kill -9, machine lost), the lock
-//     stops being renewed. Every `stalledInterval`, workers look for such
-//     "stalled" jobs and put them back in the queue, so another worker
-//     picks them up. That is how a crash loses no work.
-//   - A job that stalls more than `maxStalledCount` times is moved to the
-//     failed list instead, so one poison job can't crash workers forever.
-//   - A thrown error = failed attempt → retried with exponential backoff
-//     (attempts/backoff in DEFAULT_JOB_OPTIONS) → after the last attempt it
-//     stays in the failed list for an admin to inspect and retry.
+// One BullMQ Worker per queue. Active jobs are locked for lockDuration and
+// the lock is renewed while running; if a worker dies, the job shows up as
+// stalled at the next stalledInterval check and is retried elsewhere
+// (maxStalledCount = 1, then it goes to the failed list). Thrown errors retry
+// with backoff (DEFAULT_JOB_OPTIONS) before landing in the failed list.
 
 export type WorkerTuning = {
   // Seconds an idle worker blocks on Redis waiting for a job. New jobs wake
@@ -29,7 +19,7 @@ export type WorkerTuning = {
   maxStalledCount?: number;
 };
 
-// How many jobs of each queue ONE worker process runs at the same time.
+// How many jobs of each queue one worker process runs at the same time.
 // Notifications mostly wait on the network, so more can run at once.
 // Maintenance jobs are whole-table sweeps: one at a time is plenty.
 const CONCURRENCY: Record<QueueName, number> = {

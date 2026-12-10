@@ -32,7 +32,7 @@ const DESCRIPTIONS: Record<string, string> = {
 const OUTCOMES: { key: LabOutcome; label: string; color: string }[] = [
   { key: 'success', label: 'Won the slot', color: 'bg-teal-600' },
   // Both of these are clean "sorry, taken" answers (HTTP 409 for a real user);
-  // they differ in WHEN the request found out.
+  // they differ in when the request found out.
   { key: 'unavailable', label: 'Saw it taken', color: 'bg-slate-400' },
   { key: 'conflict', label: 'Lost the race at write time', color: 'bg-amber-500' },
   { key: 'error', label: 'Error', color: 'bg-red-600' },
@@ -52,7 +52,7 @@ const emptyCounts = (): Record<LabOutcome, number> => ({
   error: 0,
 });
 
-// Fire N simultaneous hold requests at ONE slot and watch: exactly one should
+// Fire N simultaneous hold requests at one slot and watch: exactly one should
 // win, every other request should be refused cleanly, and the database check
 // afterwards must show zero double bookings. Like N people reaching the
 // reception desk at the same second for the last slot of the day.

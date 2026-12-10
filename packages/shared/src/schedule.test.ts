@@ -62,7 +62,7 @@ describe('createExceptionSchema', () => {
   });
 
   it('compares instants, not text: +05:30 and Z are converted first', () => {
-    // 2030-01-07T00:00+05:30 is 2030-01-06T18:30Z, which IS before 2030-01-06T20:00Z.
+    // 2030-01-07T00:00+05:30 is 2030-01-06T18:30Z, which is before 2030-01-06T20:00Z.
     const r = createExceptionSchema.safeParse({
       kind: 'holiday',
       startsAt: '2030-01-07T00:00:00+05:30',

@@ -1,13 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
-// Loads data for a page and tracks the three states every screen must show:
-// loading, error, and the data (which may be empty).
-//
-//   const doctors = useAsync((signal) => api('/api/doctors', { signal }), [query]);
-//   doctors.loading / doctors.error / doctors.data / doctors.reload()
-//
-// When `deps` change (e.g. a new search), the old request is ABORTED, so a
-// slow old response can never overwrite a newer one (a race in the UI).
+// Loading / error / data state for a page, with reload(). Changing `deps`
+// aborts the previous request so a slow old response can't overwrite a newer one.
 export function useAsync<T>(load: (signal: AbortSignal) => Promise<T>, deps: unknown[]) {
   const [state, setState] = useState<{ data: T | null; error: unknown; loading: boolean }>({
     data: null,

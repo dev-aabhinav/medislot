@@ -53,7 +53,7 @@ export function DoctorDetail() {
     [id],
   );
   const tz = doctor.data?.doctor.timezone ?? 'Asia/Kolkata';
-  // Days are the CLINIC's days: "Monday" means Monday where the doctor works.
+  // Days are the clinic's days: "Monday" means Monday where the doctor works.
   const today = todayIn(tz);
   const date = params.get('date') ?? today;
   const days = nextDays(today, DAYS_SHOWN);
@@ -144,7 +144,7 @@ export function DoctorDetail() {
 
   async function release() {
     if (hold) {
-      // Best effort: if this fails the hold simply expires on its own.
+      // Best effort: if this fails the hold expires on its own.
       await api(`/api/bookings/holds/${hold.id}`, { method: 'DELETE' }).catch(() => {});
     }
     setHold(null);

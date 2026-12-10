@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-// The shape of GET /api/health/ready, defined ONCE and used by both sides:
+// The shape of GET /api/health/ready, defined once and used by both sides:
 // - the API uses the TypeScript type so it cannot send a wrong shape,
 // - the web app uses the schema to check what actually arrived at runtime.
 // If someone renames a field, both sides fail to compile instead of the
