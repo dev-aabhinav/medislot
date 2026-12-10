@@ -1,14 +1,25 @@
+import cookieParser from 'cookie-parser';
 import express from 'express';
 import type { ErrorRequestHandler, Express } from 'express';
+import type { DB } from './db/database.ts';
 import type { DependencyChecks } from './lib/dependencies.ts';
+import { HttpError } from './lib/errors.ts';
+import type { SessionStore } from './lib/sessions.ts';
+import { loadUser } from './middleware/auth.ts';
+import { authRouter } from './routes/auth.ts';
 import { healthRouter } from './routes/health.ts';
+import { adminRouter, doctorRouter } from './routes/staff.ts';
 
 // Builds the Express app but does NOT start listening. server.ts does that.
 // Keeping them apart lets tests call routes in memory (via Supertest) with
-// fake dependencies, without opening a port or needing a real database.
+// fake dependencies, without opening a port.
 
 export type AppDependencies = {
   checks: DependencyChecks;
+  db: DB;
+  sessions: SessionStore;
+  // true in production (HTTPS). Local http://localhost needs false.
+  secureCookies: boolean;
 };
 
 export function createApp(deps: AppDependencies): Express {
@@ -18,8 +29,17 @@ export function createApp(deps: AppDependencies): Express {
   app.disable('x-powered-by');
   // Parse JSON request bodies; refuse anything over 100kb (simple abuse guard).
   app.use(express.json({ limit: '100kb' }));
+  // Reads the Cookie header into req.cookies.
+  app.use(cookieParser());
 
+  // Health checks stay outside the session middleware: the platform calls
+  // them every few seconds and they must not touch the users table.
   app.use('/api/health', healthRouter(deps.checks));
+
+  app.use('/api', loadUser(deps));
+  app.use('/api/auth', authRouter(deps));
+  app.use('/api/doctor', doctorRouter(deps));
+  app.use('/api/admin', adminRouter(deps));
 
   // Runs only if no route above answered: always reply in JSON, never HTML.
   app.use((_req, res) => {
@@ -29,8 +49,24 @@ export function createApp(deps: AppDependencies): Express {
   // Express recognises an error handler by its 4 arguments. In Express 5,
   // a rejected promise in an async route lands here automatically.
   const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+    // Expected failures we threw on purpose: send their status and message.
+    if (err instanceof HttpError) {
+      res.status(err.status).json({
+        error: { code: err.code, message: err.message, details: err.details },
+      });
+      return;
+    }
+    // Errors from express.json(): malformed JSON or a body that is too big.
+    if (err?.type === 'entity.parse.failed') {
+      res.status(400).json({ error: { code: 'INVALID_JSON', message: 'Body is not valid JSON' } });
+      return;
+    }
+    if (err?.type === 'entity.too.large') {
+      res.status(413).json({ error: { code: 'TOO_LARGE', message: 'Request body too large' } });
+      return;
+    }
+    // Anything else is a bug. Log it; never send internals (stack, SQL) to the client.
     console.error(err);
-    // Never send internal error details (stack traces, SQL) to the client.
     res.status(500).json({ error: { code: 'INTERNAL', message: 'Something went wrong' } });
   };
   app.use(errorHandler);

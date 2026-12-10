@@ -1,7 +1,9 @@
 import { createServer } from 'node:http';
 import { createApp } from './app.ts';
 import { loadEnv } from './config/env.ts';
+import { createDatabase } from './db/database.ts';
 import { createDbPool, createDependencyChecks, createRedis } from './lib/dependencies.ts';
+import { createSessionStore } from './lib/sessions.ts';
 
 // Entry point: read config, open connections, start listening, and shut down
 // cleanly when the platform asks us to stop.
@@ -9,8 +11,14 @@ import { createDbPool, createDependencyChecks, createRedis } from './lib/depende
 const env = loadEnv();
 const pool = createDbPool(env.databaseUrl);
 const redis = createRedis(env.redisUrl);
+const db = createDatabase(pool);
 
-const app = createApp({ checks: createDependencyChecks(pool, redis) });
+const app = createApp({
+  checks: createDependencyChecks(pool, redis),
+  db,
+  sessions: createSessionStore(redis),
+  secureCookies: env.nodeEnv === 'production',
+});
 // We create the HTTP server ourselves (instead of app.listen) so we hold a
 // handle to it for graceful shutdown.
 const server = createServer(app);
@@ -33,7 +41,8 @@ async function shutdown(signal: string): Promise<void> {
   setTimeout(() => process.exit(1), 10_000).unref();
 
   server.close(async () => {
-    await Promise.allSettled([pool.end(), redis.quit()]);
+    // db.destroy() ends the pool Kysely wraps (the same pool the checks use).
+    await Promise.allSettled([db.destroy(), redis.quit()]);
     console.log('Shutdown complete');
     process.exit(0);
   });
