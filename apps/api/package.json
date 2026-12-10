@@ -13,7 +13,8 @@
     "db:migrate": "node --env-file-if-exists=../../.env src/scripts/migrate.ts",
     "db:seed": "node --env-file-if-exists=../../.env src/scripts/seed.ts",
     "slots:generate": "node --env-file-if-exists=../../.env src/scripts/generate-slots.ts",
-    "bench:booking": "node --env-file-if-exists=../../.env src/scripts/bench-booking.ts"
+    "bench:booking": "node --env-file-if-exists=../../.env src/scripts/bench-booking.ts",
+    "bench:availability": "node --env-file-if-exists=../../.env src/scripts/bench-availability.ts"
   },
   "dependencies": {
     "@medislot/shared": "*",
