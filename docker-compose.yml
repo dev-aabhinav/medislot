@@ -1,4 +1,4 @@
-# Local development infrastructure: the database and Redis.
+# Local development infrastructure: the database, Redis and a test mail inbox.
 # The API, worker and web app run on your machine with `npm run dev:*`
 # so code changes reload instantly. (Dockerfiles for them come in M8.)
 #
@@ -40,6 +40,15 @@ services:
       interval: 2s
       timeout: 3s
       retries: 15
+
+  # A fake mail server for development: it accepts every email the worker
+  # sends and shows it at http://localhost:8025. Nothing ever leaves your
+  # machine, so reminders can't reach a real inbox by accident.
+  mailpit:
+    image: axllent/mailpit:v1.29
+    ports:
+      - '1025:1025' # SMTP (unused by MediSlot; we send over HTTP)
+      - '8025:8025' # web inbox + HTTP send API
 
 volumes:
   pgdata:
