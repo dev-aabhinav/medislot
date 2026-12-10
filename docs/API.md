@@ -17,17 +17,20 @@ Every error has the same shape:
 }
 ```
 
-| Status | `code`                | When                                           |
-| ------ | --------------------- | ---------------------------------------------- |
-| 400    | `VALIDATION_FAILED`   | Body fails validation (`details` lists fields) |
-| 400    | `INVALID_JSON`        | Body is not valid JSON                         |
-| 401    | `UNAUTHENTICATED`     | Not logged in, or session expired/revoked      |
-| 401    | `INVALID_CREDENTIALS` | Wrong email or password (same for both)        |
-| 403    | `FORBIDDEN`           | Logged in, wrong role                          |
-| 404    | `NOT_FOUND`           | Unknown route or missing resource              |
-| 409    | `EMAIL_TAKEN`         | Signup with an existing email                  |
-| 413    | `TOO_LARGE`           | Body over 100 kB                               |
-| 500    | `INTERNAL`            | Bug; details are logged, never returned        |
+| Status | `code`                   | When                                           |
+| ------ | ------------------------ | ---------------------------------------------- |
+| 400    | `VALIDATION_FAILED`      | Body fails validation (`details` lists fields) |
+| 400    | `INVALID_JSON`           | Body is not valid JSON                         |
+| 401    | `UNAUTHENTICATED`        | Not logged in, or session expired/revoked      |
+| 401    | `INVALID_CREDENTIALS`    | Wrong email or password (same for both)        |
+| 403    | `FORBIDDEN`              | Logged in, wrong role                          |
+| 404    | `NOT_FOUND`              | Unknown route or missing resource              |
+| 409    | `EMAIL_TAKEN`            | Signup with an existing email                  |
+| 409    | `SLOT_UNAVAILABLE`       | Slot held/booked/past, or lost the race        |
+| 410    | `HOLD_EXPIRED`           | Confirming a hold after its 5 minutes          |
+| 422    | `IDEMPOTENCY_KEY_REUSED` | Same key, different request                    |
+| 413    | `TOO_LARGE`              | Body over 100 kB                               |
+| 500    | `INTERNAL`               | Bug; details are logged, never returned        |
 
 ## Health
 
@@ -219,6 +222,56 @@ are removed. `201 { "exception": {…}, "slots": { "removed", "created", "bookin
 
 Removes the leave (only your own; others' → 404) and regenerates the slots it
 had blocked. `200 { "slots": {…} }`
+
+## Bookings (role: patient)
+
+State-changing routes need an **`Idempotency-Key`** header (8–100 chars, e.g.
+a UUID generated once per user action and reused on retries).
+
+| Situation                        | Response                                                     |
+| -------------------------------- | ------------------------------------------------------------ |
+| Same key, same request, finished | The saved response again, header `Idempotent-Replayed: true` |
+| Same key, still running          | `409 REQUEST_IN_PROGRESS`                                    |
+| Same key, different body/path    | `422 IDEMPOTENCY_KEY_REUSED`                                 |
+| No/invalid header                | `400 IDEMPOTENCY_KEY_REQUIRED`                               |
+
+### `POST /api/bookings/holds`
+
+```json
+{ "slotId": "…uuid…" }
+```
+
+`201 { "hold": { "id": "…", "slotId": "…", "expiresAt": "2026-12-10T11:25:00.000Z" } }` (5 minutes, database time).
+Errors: `409 SLOT_UNAVAILABLE` (held, booked, past, or lost the race), 404, 400, 401, 403.
+
+### `POST /api/bookings/holds/:id/confirm`
+
+`201 { "appointment": { "id", "slotId", "doctorId", "doctorName", "status": "booked", "startsAt", "endsAt", "rescheduledFromId": null } }`
+Errors: `404` (not your hold), `409 HOLD_NOT_ACTIVE` (already used/released), `410 HOLD_EXPIRED`, `409 SLOT_UNAVAILABLE`.
+
+### `DELETE /api/bookings/holds/:id`
+
+Release your active hold early. `204`. Errors: 404. (No idempotency key needed.)
+
+### `GET /api/bookings/appointments`
+
+Your appointments, newest first (max 100). `200 { "appointments": [ … ] }`
+
+### `POST /api/bookings/appointments/:id/cancel`
+
+`200 { "appointment": { …, "status": "cancelled" } }`. The slot becomes bookable again.
+Errors: 404, `409 NOT_CANCELLABLE` (already cancelled or in the past).
+
+### `POST /api/bookings/appointments/:id/reschedule`
+
+```json
+{ "newSlotId": "…uuid…" }
+```
+
+Atomic: books the new slot and cancels the old appointment in one transaction.
+`201 { "appointment": { …new…, "rescheduledFromId": "<old id>" } }`.
+Errors: `409 SLOT_UNAVAILABLE` (original appointment unchanged), `400 DIFFERENT_DOCTOR`,
+`400 SAME_SLOT`, `409 NOT_RESCHEDULABLE`, `409 CONFLICT_RETRY`, 404.
 
 ## Clinic admin
 
