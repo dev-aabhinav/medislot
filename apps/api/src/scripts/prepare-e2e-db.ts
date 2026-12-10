@@ -44,7 +44,9 @@ const redisUrl = process.env.REDIS_URL;
 if (redisUrl) {
   const index = Number(new URL(redisUrl).pathname.slice(1) || 0);
   if (index === 0) {
-    console.error('Refusing to empty Redis database 0: give the e2e tests their own (e.g. redis://host:6379/1)');
+    console.error(
+      'Refusing to empty Redis database 0: give the e2e tests their own (e.g. redis://host:6379/1)',
+    );
     process.exit(1);
   }
   const redis = new Redis(redisUrl);
