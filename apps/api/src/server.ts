@@ -1,0 +1,43 @@
+import { createServer } from 'node:http';
+import { createApp } from './app.ts';
+import { loadEnv } from './config/env.ts';
+import { createDbPool, createDependencyChecks, createRedis } from './lib/dependencies.ts';
+
+// Entry point: read config, open connections, start listening, and shut down
+// cleanly when the platform asks us to stop.
+
+const env = loadEnv();
+const pool = createDbPool(env.databaseUrl);
+const redis = createRedis(env.redisUrl);
+
+const app = createApp({ checks: createDependencyChecks(pool, redis) });
+// We create the HTTP server ourselves (instead of app.listen) so we hold a
+// handle to it for graceful shutdown.
+const server = createServer(app);
+
+server.listen(env.apiPort, () => {
+  console.log(`MediSlot API listening on http://localhost:${env.apiPort}`);
+});
+
+// Graceful shutdown. Hosting platforms send SIGTERM before stopping a
+// container (Ctrl+C sends SIGINT). We stop accepting new requests, let
+// in-flight ones finish, then close the database and Redis connections.
+// Without this, a booking that is half-way through could be cut off.
+let shuttingDown = false;
+async function shutdown(signal: string): Promise<void> {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`${signal} received, shutting down...`);
+
+  // Safety net: if something hangs, exit anyway after 10s.
+  setTimeout(() => process.exit(1), 10_000).unref();
+
+  server.close(async () => {
+    await Promise.allSettled([pool.end(), redis.quit()]);
+    console.log('Shutdown complete');
+    process.exit(0);
+  });
+}
+
+process.on('SIGTERM', () => void shutdown('SIGTERM'));
+process.on('SIGINT', () => void shutdown('SIGINT'));
