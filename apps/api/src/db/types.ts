@@ -18,6 +18,7 @@ export interface UsersTable {
   full_name: string;
   role: Role;
   timezone: Generated<string>;
+  phone: string | null;
   created_at: CreatedAt;
 }
 
@@ -102,7 +103,20 @@ export interface WaitlistEntriesTable {
   status: Generated<'waiting' | 'offered' | 'accepted' | 'expired' | 'cancelled'>;
   offered_slot_id: string | null;
   offer_expires_at: ColumnType<Date | null, Date | string | null, Date | string | null>;
+  offered_hold_id: string | null;
   created_at: CreatedAt;
+}
+
+export type NotificationKind = 'reminder_24h' | 'reminder_1h' | 'waitlist_offer';
+
+export interface NotificationLogTable {
+  id: Generated<string>;
+  user_id: string;
+  appointment_id: string | null;
+  waitlist_entry_id: string | null;
+  kind: NotificationKind;
+  channel: 'email' | 'sms';
+  sent_at: CreatedAt;
 }
 
 export interface IdempotencyKeysTable {
@@ -126,6 +140,7 @@ export interface Database {
   appointments: AppointmentsTable;
   waitlist_entries: WaitlistEntriesTable;
   idempotency_keys: IdempotencyKeysTable;
+  notification_log: NotificationLogTable;
 }
 
 export type User = Selectable<UsersTable>;

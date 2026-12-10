@@ -3,6 +3,12 @@ import { Redis } from 'ioredis';
 
 // Opens the long-lived connections the API needs. Called once by server.ts.
 
+// A Postgres `date` (e.g. waitlist_entries.wanted_date) has no time or zone.
+// By default `pg` turns it into a JS Date at local midnight, which can shift
+// it by a day depending on the server's timezone. Keep it as the plain
+// 'YYYY-MM-DD' string instead (1082 is the type id of `date`).
+pg.types.setTypeParser(1082, (value) => value);
+
 export function createDbPool(databaseUrl: string, max = 10): pg.Pool {
   // A pool keeps a few connections open and lends them to requests, instead of
   // paying the cost of a new TCP + auth handshake for every query.

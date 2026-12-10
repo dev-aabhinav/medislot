@@ -178,7 +178,7 @@ export async function seed(
       await trx.insertInto('weekly_schedules').values(blocks).execute();
     }
 
-    for (const name of PATIENTS) {
+    for (const [i, name] of PATIENTS.entries()) {
       await trx
         .insertInto('users')
         .values({
@@ -186,6 +186,8 @@ export async function seed(
           password_hash: await hashPassword(DEMO_PASSWORD),
           full_name: name,
           role: 'patient',
+          // Fake numbers for the mock SMS provider; never a real person's.
+          phone: `+9100000000${i}`,
         })
         .execute();
     }
