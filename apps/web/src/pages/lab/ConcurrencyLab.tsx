@@ -31,8 +31,10 @@ const DESCRIPTIONS: Record<string, string> = {
 
 const OUTCOMES: { key: LabOutcome; label: string; color: string }[] = [
   { key: 'success', label: 'Won the slot', color: 'bg-teal-600' },
-  { key: 'unavailable', label: 'Told "taken"', color: 'bg-slate-400' },
-  { key: 'conflict', label: 'Conflict (gave up after retries)', color: 'bg-amber-500' },
+  // Both of these are clean "sorry, taken" answers (HTTP 409 for a real user);
+  // they differ in WHEN the request found out.
+  { key: 'unavailable', label: 'Saw it taken', color: 'bg-slate-400' },
+  { key: 'conflict', label: 'Lost the race at write time', color: 'bg-amber-500' },
   { key: 'error', label: 'Error', color: 'bg-red-600' },
 ];
 
@@ -81,6 +83,8 @@ export function ConcurrencyLab() {
   const [live, setLive] = useState<Live | null>(null);
   const [results, setResults] = useState<LabStrategyResult[]>([]);
   const [error, setError] = useState<string | null>(null);
+  // The verdict waits for 'done', so it never judges a half-finished comparison.
+  const [finished, setFinished] = useState(false);
   const abort = useRef<AbortController | null>(null);
 
   const requestsValid = Number.isInteger(requests) && requests >= 2 && requests <= LAB_MAX_REQUESTS;
@@ -91,6 +95,7 @@ export function ConcurrencyLab() {
     else if (e.type === 'progress')
       setLive((l) => (l ? { ...l, settled: e.settled, counts: e.counts } : l));
     else if (e.type === 'result') setResults((r) => [...r, e.result]);
+    else if (e.type === 'done') setFinished(true);
     else if (e.type === 'error') setError(e.message);
   }
 
@@ -98,6 +103,7 @@ export function ConcurrencyLab() {
     if (!slot || !requestsValid) return;
     setRunning(true);
     setResults([]);
+    setFinished(false);
     setError(null);
     setLive(null);
     abort.current = new AbortController();
@@ -254,7 +260,7 @@ export function ConcurrencyLab() {
 
       {error && <Alert>{error}</Alert>}
       {live && <LiveProgress live={live} />}
-      {results.length > 0 && <Results results={results} />}
+      {results.length > 0 && <Results results={results} finished={finished} />}
     </div>
   );
 }
@@ -313,17 +319,19 @@ function Legend({ counts }: { counts: Record<LabOutcome, number> }) {
   );
 }
 
-function Results({ results }: { results: LabStrategyResult[] }) {
+function Results({ results, finished }: { results: LabStrategyResult[]; finished: boolean }) {
   const allSafe = results.every(
     (r) => r.doubleBookings === 0 && r.counts.success === 1 && r.activeHoldsAfter <= 1,
   );
   return (
     <div className="space-y-4">
-      <Alert kind={allSafe ? 'success' : 'error'}>
-        {allSafe
-          ? `Zero double bookings. In every run exactly one request won the slot, checked in the database afterwards.`
-          : 'Something is wrong: a run did not end with exactly one winner. See the table.'}
-      </Alert>
+      {finished && (
+        <Alert kind={allSafe ? 'success' : 'error'}>
+          {allSafe
+            ? `Zero double bookings. In every run exactly one request won the slot, checked in the database afterwards.`
+            : 'Something is wrong: a run did not end with exactly one winner. See the table.'}
+        </Alert>
+      )}
       <div className="grid gap-4 md:grid-cols-2">
         {results.map((r) => (
           <Card key={r.strategy}>
@@ -349,8 +357,8 @@ function Results({ results }: { results: LabStrategyResult[] }) {
             <tr>
               <th className="px-3 py-2 text-left font-medium">Strategy</th>
               <th className="px-3 py-2 font-medium">Won</th>
-              <th className="px-3 py-2 font-medium">Taken</th>
-              <th className="px-3 py-2 font-medium">Conflict</th>
+              <th className="px-3 py-2 font-medium">Saw taken</th>
+              <th className="px-3 py-2 font-medium">Lost race</th>
               <th className="px-3 py-2 font-medium">Error</th>
               <th className="px-3 py-2 font-medium">DB attempts</th>
               <th className="px-3 py-2 font-medium">Total time</th>
