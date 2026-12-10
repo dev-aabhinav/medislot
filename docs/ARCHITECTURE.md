@@ -1,6 +1,6 @@
 # MediSlot Architecture
 
-> Status after **M8**: schema with integrity constraints, auth and roles,
+> Status after **M9** (complete): schema with integrity constraints, auth and roles,
 > schedules and timezone-correct slot generation, search, the full booking
 > lifecycle (hold, confirm, cancel, atomic reschedule) with four interchangeable
 > concurrency strategies and idempotency keys, and background jobs (hold
@@ -10,6 +10,8 @@
 > patient, doctor and clinic admin dashboards and the Concurrency Lab.
 > **M7** load-tests it with k6 and adds cluster mode and a search cache.
 > **M8** adds the free-plan deployment, CI/CD and a nightly demo reset.
+> **M9** adds the "Reset demo data" button and [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md)
+> (failure modes, scaling, comparisons).
 
 ## Components
 
@@ -567,7 +569,10 @@ Details, limits and setup: [DEPLOYMENT.md](DEPLOYMENT.md); incidents: [RUNBOOK.m
 - **CI deploy job** (`.github/workflows/ci.yml`): migrations → Render deploy
   hook → wait until `/api/health/live` reports the commit → Vercel prebuilt
   deploy → `scripts/smoke-test.ts` through the public URL.
-- **Nightly demo reset** (`.github/workflows/demo-reset.yml` → `npm run demo:reset`).
+- **Demo reset:** nightly (`.github/workflows/demo-reset.yml` → `npm run demo:reset`)
+  and the footer's "Reset demo data" button (`POST /api/demo/reset`, on only
+  with `DEMO_RESET_BUTTON=on`, once per 10 minutes for the whole site). Both
+  call `services/demo-reset.ts` (seed in one transaction + cache invalidation).
 
 ## Repository layout
 
