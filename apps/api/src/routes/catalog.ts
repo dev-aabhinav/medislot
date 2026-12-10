@@ -1,8 +1,10 @@
 import { Router } from 'express';
 import { sql } from 'kysely';
 import { availabilityQuerySchema, doctorSearchQuerySchema } from '@medislot/shared';
+import type { DoctorSearchQuery } from '@medislot/shared';
 import { z } from 'zod';
 import type { AvailabilityCache } from '../cache/availability-cache.ts';
+import type { SearchCache } from '../cache/search-cache.ts';
 import type { DB } from '../db/database.ts';
 import { HttpError } from '../lib/errors.ts';
 import { parseInput } from '../lib/validate.ts';
@@ -14,7 +16,15 @@ import { bookableSlot, localDayEnd, localDayStart } from '../services/availabili
 // Every time is returned as a UTC ISO string plus the clinic's timezone.
 // The browser converts to the viewer's own timezone for display.
 
-export function catalogRouter(deps: { db: DB; cache: AvailabilityCache }): Router {
+// Built once at startup. (M7 profiling: building a Zod schema inside the
+// handler cost ~22 µs per request vs ~0.3 µs to reuse one.)
+const idParams = z.object({ id: z.uuid() });
+
+export function catalogRouter(deps: {
+  db: DB;
+  cache: AvailabilityCache;
+  searchCache: SearchCache;
+}): Router {
   const router = Router();
 
   router.get('/clinics', async (_req, res) => {
@@ -39,7 +49,13 @@ export function catalogRouter(deps: { db: DB; cache: AvailabilityCache }): Route
   // GET /api/doctors?specialty=&clinicId=&date=&q=&limit=&offset=
   router.get('/doctors', async (req, res) => {
     const q = parseInput(doctorSearchQuerySchema, req.query);
+    // M7: served from a few-seconds-old cache when possible (search-cache.ts).
+    const { value, hit } = await deps.searchCache.getOrLoad(q, () => searchDoctors(q));
+    res.setHeader('X-Cache', hit ? 'HIT' : 'MISS');
+    res.json(value);
+  });
 
+  async function searchDoctors(q: DoctorSearchQuery) {
     // The next bookable slot for each doctor. With ?date= it must fall on that
     // clinic-local day, and doctors with nothing free that day are left out.
     const dayFilter = q.date
@@ -89,18 +105,18 @@ export function catalogRouter(deps: { db: DB; cache: AvailabilityCache }): Route
       LIMIT ${q.limit} OFFSET ${q.offset}
     `.execute(deps.db);
 
-    res.json({
+    return {
       doctors: rows.rows.map(({ nextSlotId, nextSlotStartsAt, ...d }) => ({
         ...d,
         nextAvailableSlot: nextSlotId ? { id: nextSlotId, startsAt: nextSlotStartsAt } : null,
       })),
       limit: q.limit,
       offset: q.offset,
-    });
-  });
+    };
+  }
 
   router.get('/doctors/:id', async (req, res) => {
-    const { id } = parseInput(z.object({ id: z.uuid() }), req.params);
+    const { id } = parseInput(idParams, req.params);
     const doctor = await deps.db
       .selectFrom('doctors')
       .innerJoin('users', 'users.id', 'doctors.user_id')
@@ -128,7 +144,7 @@ export function catalogRouter(deps: { db: DB; cache: AvailabilityCache }): Route
   // All of that doctor's future slots on the clinic-local date, free or not,
   // so the calendar can show taken slots greyed out.
   router.get('/doctors/:id/availability', async (req, res) => {
-    const { id } = parseInput(z.object({ id: z.uuid() }), req.params);
+    const { id } = parseInput(idParams, req.params);
     const { date } = parseInput(availabilityQuerySchema, req.query);
 
     // Cache-aside (M5): the whole answer for (doctor, date) is cached in Redis

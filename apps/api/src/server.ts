@@ -2,17 +2,22 @@ import { createServer } from 'node:http';
 import { createApp } from './app.ts';
 import { loadEnv } from './config/env.ts';
 import { createAvailabilityCache, createNoCache } from './cache/availability-cache.ts';
+import { createNoSearchCache, createSearchCache } from './cache/search-cache.ts';
 import { createDatabase } from './db/database.ts';
 import { createJobProducer, createQueues } from './jobs/producer.ts';
 import { createDbPool, createDependencyChecks, createRedis } from './lib/dependencies.ts';
 import { createSessionStore } from './lib/sessions.ts';
-import { createRateLimiter, DEFAULT_RATE_LIMITS } from './middleware/rate-limit.ts';
+import {
+  createNoRateLimiter,
+  createRateLimiter,
+  DEFAULT_RATE_LIMITS,
+} from './middleware/rate-limit.ts';
 
 // Entry point: read config, open connections, start listening, and shut down
 // cleanly when the platform asks us to stop.
 
 const env = loadEnv();
-const pool = createDbPool(env.databaseUrl);
+const pool = createDbPool(env.databaseUrl, env.dbPoolMax);
 const redis = createRedis(env.redisUrl);
 const db = createDatabase(pool);
 // The API only ADDS jobs; the worker process (apps/worker) runs them.
@@ -31,9 +36,16 @@ const app = createApp({
   cache: env.availabilityCache
     ? createAvailabilityCache(redis, { ttlSeconds: env.availabilityCacheTtl })
     : createNoCache(),
-  rateLimiter: createRateLimiter(redis),
+  // RATE_LIMITS=off (local load tests only; refused in production by env.ts).
+  rateLimiter: env.rateLimits ? createRateLimiter(redis) : createNoRateLimiter(),
   rateLimits: DEFAULT_RATE_LIMITS,
   trustProxyHops: env.trustProxyHops,
+  searchCache:
+    env.searchCacheTtl > 0
+      ? createSearchCache(redis, { ttlSeconds: env.searchCacheTtl })
+      : createNoSearchCache(),
+  // The Lab reserves one pooled connection for its lock; the storm gets the rest.
+  labPoolSize: Math.max(1, env.dbPoolMax - 1),
 });
 // We create the HTTP server ourselves (instead of app.listen) so we hold a
 // handle to it for graceful shutdown.

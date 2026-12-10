@@ -3,6 +3,8 @@ import express from 'express';
 import type { ErrorRequestHandler, Express } from 'express';
 import type { StrategyName } from '@medislot/shared';
 import type { AvailabilityCache } from './cache/availability-cache.ts';
+import { createNoSearchCache } from './cache/search-cache.ts';
+import type { SearchCache } from './cache/search-cache.ts';
 import type { DB } from './db/database.ts';
 import type { JobProducer, Queues } from './jobs/producer.ts';
 import type { DependencyChecks } from './lib/dependencies.ts';
@@ -47,6 +49,8 @@ export type AppDependencies = {
   trustProxyHops?: number;
   // DB pool size, shown in Concurrency Lab results (requests queue for it).
   labPoolSize?: number;
+  // M7: short TTL cache for doctor search. Leave out for no caching (tests).
+  searchCache?: SearchCache;
 };
 
 export function createApp(deps: AppDependencies): Express {
@@ -73,7 +77,10 @@ export function createApp(deps: AppDependencies): Express {
   app.use('/api/bookings', bookingsRouter(deps));
   app.use('/api/waitlist', waitlistRouter(deps));
   app.use('/api/lab', labRouter({ ...deps, labPoolSize: deps.labPoolSize ?? 10 }));
-  app.use('/api', catalogRouter(deps));
+  app.use(
+    '/api',
+    catalogRouter({ ...deps, searchCache: deps.searchCache ?? createNoSearchCache() }),
+  );
 
   // Runs only if no route above answered: always reply in JSON, never HTML.
   app.use((_req, res) => {

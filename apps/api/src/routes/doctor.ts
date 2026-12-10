@@ -20,6 +20,9 @@ export type DoctorRouteDeps = { db: DB; slotHorizonDays: number; cache: Availabi
 // Postgres returns time as '09:00:00'; the API speaks 'HH:MM'.
 const hhmm = (t: string) => t.slice(0, 5);
 
+// Built once, not per request (see catalog.ts).
+const idParams = z.object({ id: z.uuid() });
+
 export function doctorRouter(deps: DoctorRouteDeps): Router {
   const router = Router();
   router.use(requireRole('doctor'));
@@ -168,7 +171,7 @@ export function doctorRouter(deps: DoctorRouteDeps): Router {
   });
 
   router.delete('/exceptions/:id', async (req, res) => {
-    const { id } = parseInput(z.object({ id: z.uuid() }), req.params);
+    const { id } = parseInput(idParams, req.params);
     const doctorId = await myDoctorId(res.locals.user!.id);
 
     const slots = await deps.db.transaction().execute(async (trx) => {
