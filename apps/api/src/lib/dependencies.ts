@@ -3,12 +3,12 @@ import { Redis } from 'ioredis';
 
 // Opens the long-lived connections the API needs. Called once by server.ts.
 
-export function createDbPool(databaseUrl: string): pg.Pool {
+export function createDbPool(databaseUrl: string, max = 10): pg.Pool {
   // A pool keeps a few connections open and lends them to requests, instead of
   // paying the cost of a new TCP + auth handshake for every query.
   return new pg.Pool({
     connectionString: databaseUrl,
-    max: 10,
+    max,
     // Force every connection to UTC, whatever the server's own setting is.
     // We store all times in UTC and convert to the user's timezone (default
     // Asia/Kolkata) only when displaying them.
