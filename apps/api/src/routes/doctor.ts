@@ -1,12 +1,14 @@
 import { Router } from 'express';
-import { createExceptionSchema, putWeeklyScheduleSchema } from '@medislot/shared';
-import type { WeeklyBlock } from '@medislot/shared';
+import { createExceptionSchema, dayQuerySchema, putWeeklyScheduleSchema } from '@medislot/shared';
+import type { DayAppointmentDto, WeeklyBlock } from '@medislot/shared';
+import { sql } from 'kysely';
 import { z } from 'zod';
 import type { AvailabilityCache } from '../cache/availability-cache.ts';
 import type { DB } from '../db/database.ts';
 import { HttpError } from '../lib/errors.ts';
 import { parseInput } from '../lib/validate.ts';
 import { requireRole } from '../middleware/auth.ts';
+import { localDayEnd, localDayStart } from '../services/availability.ts';
 import { rebuildFutureSlots } from '../services/slots.ts';
 
 // Everything a doctor manages about their own availability.
@@ -50,6 +52,29 @@ export function doctorRouter(deps: DoctorRouteDeps): Router {
       .executeTakeFirst();
     if (!profile) throw new HttpError(404, 'NOT_FOUND', 'No doctor profile for this account');
     res.json({ doctor: profile });
+  });
+
+  // GET /api/doctor/appointments?date=YYYY-MM-DD: my day, in clinic-local
+  // terms (M6 doctor dashboard). Cancelled ones are included and marked, so
+  // the doctor sees why a gap appeared.
+  router.get('/appointments', async (req, res) => {
+    const { date } = parseInput(dayQuerySchema, req.query);
+    const doctorId = await myDoctorId(res.locals.user!.id);
+    const { rows } = await sql<DayAppointmentDto>`
+      SELECT a.id, a.status, s.starts_at AS "startsAt", s.ends_at AS "endsAt",
+             p.full_name AS "patientName", d.id AS "doctorId", du.full_name AS "doctorName"
+      FROM appointments a
+      JOIN slots s ON s.id = a.slot_id
+      JOIN users p ON p.id = a.patient_id
+      JOIN doctors d ON d.id = a.doctor_id
+      JOIN users du ON du.id = d.user_id
+      JOIN clinics c ON c.id = d.clinic_id
+      WHERE a.doctor_id = ${doctorId}
+        AND s.starts_at >= ${localDayStart(date, 'c.timezone')}
+        AND s.starts_at < ${localDayEnd(date, 'c.timezone')}
+      ORDER BY s.starts_at, a.booked_at
+    `.execute(deps.db);
+    res.json({ date, appointments: rows });
   });
 
   // ---- Weekly schedule -----------------------------------------------------

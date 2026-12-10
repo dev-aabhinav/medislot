@@ -5,3 +5,5 @@ export * from './booking.ts';
 export * from './health.ts';
 export * from './schedule.ts';
 export * from './waitlist.ts';
+export * from './admin.ts';
+export * from './lab.ts';
