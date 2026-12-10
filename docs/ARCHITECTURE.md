@@ -1,11 +1,12 @@
 # MediSlot Architecture
 
-> Status after **M4**: schema with integrity constraints, auth and roles,
+> Status after **M5**: schema with integrity constraints, auth and roles,
 > schedules and timezone-correct slot generation, search, the full booking
 > lifecycle (hold, confirm, cancel, atomic reschedule) with four interchangeable
 > concurrency strategies and idempotency keys, and background jobs (hold
 > expiry, reminders, waitlist promotion, daily slot generation) with retries,
-> a failed-job list and graceful shutdown. Caching arrives in M5.
+> a failed-job list and graceful shutdown, plus a Redis availability cache and
+> rate limits on login, signup and booking. The frontend arrives in M6.
 
 ## Components
 
@@ -13,21 +14,21 @@
 flowchart LR
     B["Browser<br/>React + Vite"] -- "/api/* (cookie session)" --> API["API<br/>Express 5, Node 22"]
     API -- "SQL (transactions, locks, constraints)" --> PG[("PostgreSQL 16<br/>system of record")]
-    API -- "sessions; later cache, rate limits" --> R[("Redis")]
+    API -- "sessions, availability cache, rate limits" --> R[("Redis")]
     API -- "enqueue jobs after commit" --> R
     W["Worker<br/>BullMQ"] -- "take jobs" --> R
     W -- "release holds, waitlist, reminders" --> PG
     W -- "email (Mailpit test inbox) / SMS (mock)" --> N["Notification providers"]
 ```
 
-| Component  | Folder            | Role (clinic analogy)                                                            |
-| ---------- | ----------------- | -------------------------------------------------------------------------------- |
-| Web app    | `apps/web`        | The waiting-room screen patients and doctors use                                 |
-| API        | `apps/api`        | The receptionist: checks who you are, reads and writes the register              |
-| Worker     | `apps/worker`     | Assistants working through the to-do list on the wall                            |
-| Shared     | `packages/shared` | The printed form both receptionist and patient fill in                           |
-| PostgreSQL | managed service   | The register, written in pen: the truth                                          |
-| Redis      | managed service   | Visitor-badge book (sessions), to-do list (job queues); later whiteboard (cache) |
+| Component  | Folder            | Role (clinic analogy)                                                                                |
+| ---------- | ----------------- | ---------------------------------------------------------------------------------------------------- |
+| Web app    | `apps/web`        | The waiting-room screen patients and doctors use                                                     |
+| API        | `apps/api`        | The receptionist: checks who you are, reads and writes the register                                  |
+| Worker     | `apps/worker`     | Assistants working through the to-do list on the wall                                                |
+| Shared     | `packages/shared` | The printed form both receptionist and patient fill in                                               |
+| PostgreSQL | managed service   | The register, written in pen: the truth                                                              |
+| Redis      | managed service   | Visitor-badge book (sessions), to-do list (job queues), whiteboard (cache), door guard (rate limits) |
 
 ### API layout
 
@@ -356,6 +357,80 @@ stateDiagram-v2
     offered --> cancelled: patient leaves / releases the hold
     waiting --> cancelled: patient leaves
 ```
+
+## Availability cache (M5)
+
+Clinic analogy: the **whiteboard** by the entrance listing free chairs.
+Quicker to read than the register; wiped for a doctor whenever their part of
+the register changes. Booking never trusts the whiteboard (ADR 0018).
+
+- **What:** `GET /api/doctors/:id/availability?date=` (the calendar view).
+  Response header `X-Cache: HIT | MISS`.
+- **Pattern:** cache-aside. Miss → query Postgres → store with **TTL 30 s**.
+- **Keys:**
+
+  | Key                                            | Value                                    |
+  | ---------------------------------------------- | ---------------------------------------- |
+  | `avail:v1:<global>:<doctor>:<doctorId>:<date>` | JSON `{ timezone, slots[] }`, TTL 30 s   |
+  | `avail:ver:doctor:<doctorId>`                  | doctor version (INCR to invalidate), 7 d |
+  | `avail:ver:all`                                | global version (nightly slot generation) |
+
+- **Invalidation = bump a version**, never update the value:
+
+  | Event                                                    | Bumps         |
+  | -------------------------------------------------------- | ------------- |
+  | hold, confirm, release, cancel, reschedule (both slots)  | slot's doctor |
+  | waitlist accept / leave with an offer                    | slot's doctor |
+  | doctor edits weekly schedule, adds/removes leave         | that doctor   |
+  | jobs: hold expiry, sweep, waitlist promote, offer expiry | slot's doctor |
+  | job: nightly slot generation (if it added slots)         | global        |
+
+- **Why versions:** one INCR wipes every date of a doctor; and a slow reader
+  that loaded old data before a write stores it under the old version, which
+  nobody reads, so the cache-aside race can't serve stale data (tested).
+- **Failure:** Redis slow (> 200 ms) or down → read from Postgres; errors counted.
+- **Kill switch:** `AVAILABILITY_CACHE=off`. **Stats:** `GET /api/admin/cache-stats`.
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant API
+    participant R as Redis
+    participant PG as Postgres
+    C->>API: GET availability (doctor, date)
+    API->>R: MGET global + doctor version
+    API->>R: GET avail:v1:g:d:doctor:date
+    alt HIT
+        R-->>API: cached JSON
+    else MISS
+        API->>PG: availability query
+        API->>R: SET key value EX 30
+    end
+    API-->>C: 200 (X-Cache)
+    Note over API,R: any slot change for that doctor → INCR avail:ver:doctor:<id>
+```
+
+Measured (same machine, load-test traffic): read-only 1,414 → 4,262 req/s,
+p50 21.7 → 6.8 ms; with 20 writes/s, 94.9% hit rate
+([record](../bench/results/2026-12-10-availability-cache.md)).
+
+## Rate limiting (M5)
+
+Clinic analogy: the guard at the door. Sliding-window log per key in a Redis
+sorted set, one atomic Lua script (no check-then-act race between requests).
+
+| Route                       | Key                 | Limit       |
+| --------------------------- | ------------------- | ----------- |
+| `POST /api/auth/login`      | client IP           | 20 / 15 min |
+| `POST /api/auth/login`      | email (lower-cased) | 10 / 15 min |
+| `POST /api/auth/signup`     | client IP           | 10 / hour   |
+| booking and waitlist writes | patient id (shared) | 30 / minute |
+
+Over the limit → `429 RATE_LIMITED` with `Retry-After` (seconds); every limited
+response carries `RateLimit-Limit` and `RateLimit-Remaining`. Redis down →
+**fail open** (requests allowed, logged). Client IP comes from
+`X-Forwarded-For` only through `TRUST_PROXY_HOPS` trusted proxies, so a fake
+header can't dodge the per-IP limit.
 
 ## Repository layout
 

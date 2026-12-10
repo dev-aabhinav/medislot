@@ -23,5 +23,6 @@ supersedes it, so the history of _why_ stays readable.
 | [0015](0015-default-booking-strategy.md)     | Optimistic locking is the default booking strategy  | Accepted |
 | [0016](0016-background-job-design.md)        | Jobs after commit, idempotent handlers, sweep net   | Accepted |
 | [0017](0017-notifications.md)                | Email via a test inbox, SMS behind a mock           | Accepted |
+| [0018](0018-cache-and-rate-limits.md)        | Versioned cache-aside; sliding-window rate limits   | Accepted |
 
 Template: Context → Decision → Alternatives considered → Consequences → Interview explanation.

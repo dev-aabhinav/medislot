@@ -8,17 +8,20 @@ MediSlot is a doctor appointment booking platform built around one hard rule:
 **Two patients must never receive the same appointment slot, even when hundreds
 of people try to book it at the same moment.**
 
-Status: **M4 – background jobs.** Hold expiry, 24 h and 1 h reminders (email
+Status: **M5 – caching and rate limiting.** A Redis cache for doctor
+availability with version-based invalidation (3× read throughput in a
+same-machine benchmark), and rate limits on login, signup and booking.
+Before that, **M4 – background jobs:** Hold expiry, 24 h and 1 h reminders (email
 to a test inbox, mock SMS), a waitlist with expiring offers, daily slot
 generation, retries with exponential backoff, a failed-job list, crash-safe
 workers and graceful shutdown. Built on M3's booking core: hold → confirm →
 cancel → atomic reschedule, four double-booking strategies with measured
-results, idempotency keys. Caching arrives in M5.
+results, idempotency keys. The frontend arrives in M6.
 
-|             |                                                                                                                                                                                                         |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Live demo   | Not deployed yet                                                                                                                                                                                        |
-| Performance | One-slot storm, 500 simultaneous requests: exactly 1 winner in every run; median 76 ms with optimistic locking vs 424 ms with `FOR UPDATE` (DB level, load-test traffic, [details](docs/BENCHMARKS.md)) |
+|             |                                                                                                                                                                                                                                                                                                                                       |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Live demo   | Not deployed yet                                                                                                                                                                                                                                                                                                                      |
+| Performance | One-slot storm, 500 simultaneous requests: exactly 1 winner in every run; median 76 ms with optimistic locking vs 424 ms with `FOR UPDATE` (DB level). Availability reads with the Redis cache: 1,414 → 4,262 req/s, 99.9% hit rate read-only, 94.9% with writes (same machine). All load-test traffic, [details](docs/BENCHMARKS.md) |
 
 ## Planned features
 

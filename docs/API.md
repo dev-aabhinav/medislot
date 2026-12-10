@@ -134,6 +134,10 @@ Profile with clinic details. Errors: 400 (bad uuid), 404.
 
 ### `GET /api/doctors/:id/availability?date=YYYY-MM-DD`
 
+Served from the Redis cache when possible (up to 30 s old, wiped on every
+change to that doctor's slots). Header `X-Cache: HIT | MISS`. Availability is
+for display: holding a slot always checks the database.
+
 Every future slot of that doctor on the clinic-local date, free or not.
 
 ```json
@@ -356,6 +360,30 @@ Errors: 401, 403, `503 JOBS_UNAVAILABLE`.
 
 Puts the job back in its queue with fresh attempts. `202 { "retried": { "queue", "id" } }`.
 Errors: 400 (unknown queue), 404, `409 NOT_FAILED`.
+
+### `GET /api/admin/cache-stats`
+
+Role: `clinic_admin`. Availability cache counters since this API process started.
+`200 { "availability": { "hits": 120, "misses": 8, "errors": 0, "invalidations": 5, "hitRate": 0.9375 } }`
+
+## Rate limits
+
+| Route                                | Per          | Limit                |
+| ------------------------------------ | ------------ | -------------------- |
+| `POST /api/auth/login`               | IP and email | 20 and 10 per 15 min |
+| `POST /api/auth/signup`              | IP           | 10 per hour          |
+| Booking and waitlist writes (shared) | patient      | 30 per minute        |
+
+Over the limit:
+
+```http
+HTTP/1.1 429 Too Many Requests
+Retry-After: 42
+RateLimit-Limit: 10
+RateLimit-Remaining: 0
+
+{ "error": { "code": "RATE_LIMITED", "message": "Too many requests. Try again in 42 seconds." } }
+```
 
 ## Demo accounts (after `npm run db:seed`)
 
