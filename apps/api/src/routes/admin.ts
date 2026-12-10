@@ -3,37 +3,8 @@ import type { DB } from '../db/database.ts';
 import { HttpError } from '../lib/errors.ts';
 import { requireRole } from '../middleware/auth.ts';
 
-// First role-protected endpoints. Real dashboards come later (M2, M6);
-// these prove the role checks work end to end.
-
-// GET /api/doctor/profile  (doctors only): the doctor's own profile + clinic.
-export function doctorRouter(deps: { db: DB }): Router {
-  const router = Router();
-  router.use(requireRole('doctor')); // applies to every route below
-
-  router.get('/profile', async (_req, res) => {
-    const profile = await deps.db
-      .selectFrom('doctors')
-      .innerJoin('clinics', 'clinics.id', 'doctors.clinic_id')
-      .select([
-        'doctors.id',
-        'doctors.specialty',
-        'doctors.bio',
-        'doctors.consultation_fee_paise as consultationFeePaise',
-        'doctors.slot_duration_minutes as slotDurationMinutes',
-        'clinics.id as clinicId',
-        'clinics.name as clinicName',
-      ])
-      .where('doctors.user_id', '=', res.locals.user!.id)
-      .executeTakeFirst();
-    if (!profile) throw new HttpError(404, 'NOT_FOUND', 'No doctor profile for this account');
-    res.json({ doctor: profile });
-  });
-
-  return router;
-}
-
 // GET /api/admin/clinic  (clinic admins only): the clinic this admin manages.
+// Doctor and booking management for admins arrives with the dashboards (M6).
 export function adminRouter(deps: { db: DB }): Router {
   const router = Router();
   router.use(requireRole('clinic_admin'));
