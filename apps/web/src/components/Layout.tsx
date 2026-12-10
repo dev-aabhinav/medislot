@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useNavigate } from 'react-router';
 import type { Role } from '@medislot/shared';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { ApiStatus } from './ApiStatus.tsx';
+import { DemoResetButton } from './DemoResetButton.tsx';
 
 // The frame around every page: demo banner, header with navigation for the
 // user's role, and the page itself (<Outlet />). On small screens the links
@@ -117,6 +118,7 @@ export function Layout() {
       <footer className="flex flex-wrap justify-center gap-x-4 gap-y-1 border-t border-slate-200 px-4 py-6 text-xs text-slate-500">
         <span>MediSlot demo · fake doctors and clinics · never enter real health information</span>
         <ApiStatus />
+        <DemoResetButton />
       </footer>
     </div>
   );
