@@ -2,3 +2,4 @@
 // '@medislot/shared', never from deep file paths, so files here can move freely.
 export * from './auth.ts';
 export * from './health.ts';
+export * from './schedule.ts';
