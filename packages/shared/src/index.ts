@@ -4,3 +4,4 @@ export * from './auth.ts';
 export * from './booking.ts';
 export * from './health.ts';
 export * from './schedule.ts';
+export * from './waitlist.ts';
