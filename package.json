@@ -26,7 +26,9 @@
     "slots:generate": "npm run slots:generate -w @medislot/api",
     "bench:booking": "npm run bench:booking -w @medislot/api --",
     "bench:availability": "npm run bench:availability -w @medislot/api --",
-    "e2e": "npm run e2e -w @medislot/web --"
+    "e2e": "npm run e2e -w @medislot/web --",
+    "k6": "docker run --rm -i --network host -v \"$PWD/bench/k6:/k6\" grafana/k6:2.4.0 run",
+    "loadtest:users": "npm run loadtest:users -w @medislot/api --"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

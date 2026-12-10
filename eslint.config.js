@@ -24,6 +24,11 @@ export default tseslint.config(
     },
   },
   {
+    // k6 load-test scripts run in k6's own JavaScript engine, which provides these globals.
+    files: ['bench/k6/**/*.js'],
+    languageOptions: { globals: { __ENV: 'readonly', __VU: 'readonly', __ITER: 'readonly' } },
+  },
+  {
     files: ['apps/web/**/*.{ts,tsx}'],
     languageOptions: { globals: { ...globals.browser } },
   },
